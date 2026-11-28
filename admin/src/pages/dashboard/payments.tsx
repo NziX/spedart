@@ -13,12 +13,17 @@ const columns: Column<Payment>[] = [
 	{
 		title: "Full Names",
 		key: "providedBy.name",
-		Element: ({ row }) => row.providedBy?.name,
+		Element: ({ row }) =>
+			row.providedBy?.name ||
+			(row.artist
+				? row.artist.stageName || `${row.artist.firstName} ${row.artist.lastName}`
+				: row.admin?.username || "—"),
 	},
 	{
 		title: "Phone Number",
-		key: "providedBy.name",
-		Element: ({ row }) => row.providedBy?.phoneNumber,
+		key: "providedBy.phoneNumber",
+		Element: ({ row }) =>
+			row.providedBy?.phoneNumber || row.artist?.phoneNumber || "—",
 	},
 	{
 		title: "Amount",

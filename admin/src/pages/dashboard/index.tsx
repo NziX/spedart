@@ -1,71 +1,127 @@
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import Link from "next/link";
 import React from "react";
-import { AudioLines, CircleDollarSign, Headphones } from "lucide-react";
+import { AudioLines, CircleDollarSign, Headphones, Loader2 } from "lucide-react";
 import useSWR from "swr";
 import axios from "@/lib/axios.config";
+import { notifications } from "@mantine/notifications";
+
+interface AdminIncomeSummary {
+  totalInterest: number;
+  withdrawnIncome: number;
+  pendingWithdrawal: number;
+  availableBalance: number;
+  hasActivePending: boolean;
+}
 
 export default function Overview() {
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawPhone, setWithdrawPhone] = useState('');
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
 
-  const handleWithdraw = async () => {
-    const amount = Number(withdrawAmount);
-    if (isNaN(amount) || amount <= 0) {
-      alert('Please enter a valid amount');
-      return;
+  const { data: arts } = useSWR(
+    "/arts/total-arts",
+    async (url) => {
+      const { data } = await axios.get(url);
+      return data?.totalArts as number;
     }
-    try {
-      await axios.post('/api/payments/withdraw', {
-        amount,
-        // admin context may not need artistId; using adminId if needed
-      });
-      // Ideally refetch some revenue data if displayed; using refetchIncome if needed
-      setShowWithdraw(false);
-      setWithdrawAmount('');
-      alert('Withdrawal successful');
-    } catch (e) {
-      console.error(e);
-      alert('Withdrawal failed');
+  );
+
+  const { data: paymemts } = useSWR(
+    "/supports/total-payments",
+    async (url) => {
+      const { data } = await axios.get(url);
+      return data?.totalPayments as number;
     }
+  );
+
+  const { data: incomeSummary, mutate: refetchIncome } = useSWR<AdminIncomeSummary>(
+    "/supports/total-interest",
+    async (url: string) => {
+      const { data } = await axios.get(url);
+      return {
+        totalInterest: data?.totalInterest ?? 0,
+        withdrawnIncome: data?.withdrawnIncome ?? 0,
+        pendingWithdrawal: data?.pendingWithdrawal ?? 0,
+        availableBalance: data?.availableBalance ?? data?.totalInterest ?? 0,
+        hasActivePending: Boolean(data?.hasActivePending),
+      };
+    }
+  );
+
+  const { data: artists } = useSWR(
+    "/artists/total-artists",
+    async (url) => {
+      const { data } = await axios.get(url);
+      return data?.totalArtists as number;
+    }
+  );
+
+  const availableBalance = Math.floor(incomeSummary?.availableBalance ?? 0);
+
+  const openWithdrawDialog = () => {
+    setWithdrawError(null);
+    setWithdrawAmount(availableBalance > 0 ? String(availableBalance) : '');
+    setShowWithdraw(true);
   };
 
-	const { data: arts, isLoading: loadingArts } = useSWR(
-		"/arts/total-arts",
-		async (url) => {
-			const { data } = await axios.get(url);
-			return data?.totalArts as number;
-		}
-	);
+  const handleWithdraw = async () => {
+    setWithdrawError(null);
+    const amount = Math.floor(Number(withdrawAmount));
+    if (isNaN(amount) || amount < 1) {
+      setWithdrawError('Please enter a valid withdrawal amount (at least 1 RWF).');
+      return;
+    }
+    if (amount > (incomeSummary?.availableBalance ?? 0)) {
+      setWithdrawError(
+        `Amount exceeds available balance of RWF ${availableBalance.toLocaleString()}.`
+      );
+      return;
+    }
+    if (!withdrawPhone.trim() || withdrawPhone.trim().length < 8) {
+      setWithdrawError('Please enter a valid Mobile Money phone number (e.g. 078xxxxxxx).');
+      return;
+    }
 
-	const { data: paymemts, isLoading: loadingPayments } = useSWR(
-		"/supports/total-payments",
-		async (url) => {
-			const { data } = await axios.get(url);
-			return data?.totalPayments as number;
-		}
-	);
-
-	const { data: income, isLoading: loadingIncome } = useSWR(
-		"/supports/total-interest",
-		async (url) => {
-			const { data } = await axios.get(url);
-			return data?.totalInterest as number;
-		}
-	);
-
-	const { data: artists, isLoading: loadingArtists } = useSWR(
-		"/artists/total-artists",
-		async (url) => {
-			const { data } = await axios.get(url);
-			return data?.totalArtists as number;
-		}
-	);
+    setIsWithdrawing(true);
+    try {
+      const { data } = await axios.post('/supports/admin-withdraw', {
+        amount,
+        phoneNumber: withdrawPhone.trim(),
+      });
+      await refetchIncome();
+      setShowWithdraw(false);
+      setWithdrawAmount('');
+      setWithdrawPhone('');
+      notifications.show({
+        title: data?.pending ? 'Withdrawal Initiated' : 'Withdrawal Successful',
+        message: data?.message || 'Platform income withdrawal processed successfully.',
+        color: data?.pending ? 'blue' : 'green',
+      });
+    } catch (e: any) {
+      const msg =
+        e?.response?.data?.message ||
+        e?.message ||
+        'Withdrawal failed. Please verify your Mobile Money number and available balance.';
+      console.error('Admin withdrawal error:', e);
+      setWithdrawError(msg);
+      notifications.show({
+        title: 'Withdrawal Failed',
+        message: msg,
+        color: 'red',
+      });
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
 
 	return (
 		<DashboardLayout>
@@ -84,8 +140,7 @@ export default function Overview() {
 						/>
 						<StatsCard
 							title="Total Income"
-							value={`RWF ${income?.toLocaleString() || 0}`}
-							// href="/dashboard/payments"
+							value={`RWF ${(incomeSummary?.totalInterest ?? 0).toLocaleString()}`}
 							Icon={CircleDollarSign}
 						/>
 						<StatsCard
@@ -101,27 +156,85 @@ export default function Overview() {
 							Icon={AudioLines}
 						/>
 					{/* Withdraw button for admin */}
-					<Card className="flex items-center justify-center gap-4">
-					  <Button onClick={() => setShowWithdraw(true)} className="gap-x-3">
+					<Card className="flex flex-col items-center justify-center gap-3 py-6 px-4">
+					  <CardDescription className="text-base">Available Platform Balance</CardDescription>
+					  <CardTitle className="text-green-600">
+					    RWF {availableBalance.toLocaleString()}
+					  </CardTitle>
+					  {(incomeSummary?.withdrawnIncome ?? 0) > 0 && (
+					    <p className="text-xs text-muted-foreground">
+					      Withdrawn: RWF {incomeSummary?.withdrawnIncome.toLocaleString()}
+					    </p>
+					  )}
+					  {incomeSummary?.hasActivePending && (
+					    <p className="text-xs text-amber-600 font-medium">
+					      A payout is currently processing...
+					    </p>
+					  )}
+					  <Button
+					    onClick={openWithdrawDialog}
+					    disabled={availableBalance < 1 || incomeSummary?.hasActivePending}
+					    className="gap-x-3 mt-1"
+					  >
 					    Withdraw
 					  </Button>
 					</Card>
 
-					<Dialog open={showWithdraw} onOpenChange={setShowWithdraw}>
+					<Dialog open={showWithdraw} onOpenChange={(open) => !isWithdrawing && setShowWithdraw(open)}>
 					  <DialogContent>
 					    <DialogHeader>
-					      <DialogTitle>Withdraw Funds</DialogTitle>
-					      <DialogDescription>Enter the amount you wish to withdraw.</DialogDescription>
+					      <DialogTitle>Withdraw Platform Income</DialogTitle>
+					      <DialogDescription>
+					        Available balance: <strong>RWF {availableBalance.toLocaleString()}</strong>
+					      </DialogDescription>
 					    </DialogHeader>
-					    <Input
-					      placeholder="Amount"
-					      type="number"
-					      value={withdrawAmount}
-					      onChange={e => setWithdrawAmount(e.target.value)}
-					    />
+					    <div className="space-y-4 py-2">
+					      <div className="space-y-2">
+					        <Label htmlFor="admin-withdraw-amount">Amount (RWF)</Label>
+					        <Input
+					          id="admin-withdraw-amount"
+					          placeholder="Enter amount in RWF"
+					          type="number"
+					          min={1}
+					          max={availableBalance}
+					          value={withdrawAmount}
+					          onChange={e => setWithdrawAmount(e.target.value)}
+					        />
+					      </div>
+					      <div className="space-y-2">
+					        <Label htmlFor="admin-withdraw-phone">Mobile Money Number</Label>
+					        <Input
+					          id="admin-withdraw-phone"
+					          type="tel"
+					          placeholder="07xxxxxxxx (MTN MoMo or Airtel)"
+					          value={withdrawPhone}
+					          onChange={e => setWithdrawPhone(e.target.value)}
+					        />
+					      </div>
+					      {withdrawError && (
+					        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+					          {withdrawError}
+					        </p>
+					      )}
+					    </div>
 					    <DialogFooter>
-					      <Button variant="outline" onClick={() => setShowWithdraw(false)}>Cancel</Button>
-					      <Button onClick={handleWithdraw}>Confirm</Button>
+					      <Button
+					        variant="outline"
+					        disabled={isWithdrawing}
+					        onClick={() => setShowWithdraw(false)}
+					      >
+					        Cancel
+					      </Button>
+					      <Button disabled={isWithdrawing} onClick={handleWithdraw}>
+					        {isWithdrawing ? (
+					          <>
+					            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+					            Processing...
+					          </>
+					        ) : (
+					          'Confirm Withdrawal'
+					        )}
+					      </Button>
 					    </DialogFooter>
 					  </DialogContent>
 					</Dialog>

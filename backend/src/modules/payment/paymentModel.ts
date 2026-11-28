@@ -10,7 +10,15 @@ const paymentSchema = new mongoose.Schema(
     artist: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Artist',
-      required: true,
+      required: function () {
+        // @ts-ignore
+        return this.type !== 'ADMIN_WITHDRAW';
+      },
+    },
+    admin: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Admin',
+      required: false,
     },
     amount: {
       type: Number,
@@ -31,7 +39,7 @@ const paymentSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['SUPPORT', 'PURCHASE', 'WITHDRAW'],
+      enum: ['SUPPORT', 'PURCHASE', 'WITHDRAW', 'ADMIN_WITHDRAW'],
     },
     //we will link also the art purchased if its type of purchase
     art: {
@@ -55,7 +63,7 @@ const paymentSchema = new mongoose.Schema(
       },
       required: function () {
         // @ts-ignore
-        return this.type != 'WITHDRAW';
+        return this.type !== 'WITHDRAW' && this.type !== 'ADMIN_WITHDRAW';
       },
     },
     idempotencyKey: {

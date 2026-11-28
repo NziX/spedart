@@ -65,12 +65,42 @@ export const mapPaymentToMoMoRequest = (
 };
 
 export const withdrawPaymentSchema = z.object({
-  amount: z.number({
-    message: 'Amount required',
-  }),
-  phoneNumber: z.string({
-    message: 'Phone Number required',
-  }),
+  amount: z.coerce
+    .number({
+      required_error: 'Amount is required',
+      invalid_type_error: 'Amount must be a number',
+    })
+    .finite()
+    .positive({ message: 'Amount must be greater than 0' }),
+  phoneNumber: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    z
+      .string({
+        invalid_type_error: 'Phone number must be text',
+      })
+      .trim()
+      .min(8, { message: 'Please enter a valid phone number' })
+      .optional()
+  ),
+});
+
+export const adminWithdrawSchema = z.object({
+  amount: z.coerce
+    .number({
+      required_error: 'Amount is required',
+      invalid_type_error: 'Amount must be a number',
+    })
+    .finite()
+    .positive({ message: 'Amount must be greater than 0' }),
+  phoneNumber: z
+    .string({
+      required_error: 'Mobile Money phone number is required',
+      invalid_type_error: 'Mobile Money phone number is required',
+    })
+    .trim()
+    .min(8, {
+      message: 'Please enter a valid Mobile Money phone number (e.g. 078xxxxxxx)',
+    }),
 });
 
 export type TMoMoPaymentRequestFields = z.infer<

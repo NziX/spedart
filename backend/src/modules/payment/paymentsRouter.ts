@@ -55,6 +55,21 @@ router.post(
   artistAuthValidator,
   SupportsController.withdrawPayments
 );
+router.post(
+  '/admin-withdraw',
+  adminAuthValidator,
+  SupportsController.withdrawAdminIncome
+);
+router.get(
+  '/verify-withdrawal/:referenceId',
+  artistAuthValidator,
+  SupportsController.verifyWithdrawal
+);
+router.get(
+  '/verify-withdrawal/:referenceId/admin',
+  adminAuthValidator,
+  SupportsController.verifyWithdrawal
+);
 
 const supportsRouter = router;
 export default supportsRouter;

@@ -83,7 +83,8 @@ export interface Art extends Base {
 }
 
 export interface Payment extends Base {
-	artist: Artist;
+	artist?: Artist;
+	admin?: IAdmin;
 	art?: Art;
 	providedBy?: {
 		name: string;
@@ -104,6 +105,8 @@ export enum ECurrency {
 export enum EPaymentType {
 	SUPPORT = "SUPPORT",
 	PURCHASE = "PURCHASE",
+	WITHDRAW = "WITHDRAW",
+	ADMIN_WITHDRAW = "ADMIN_WITHDRAW",
 }
 
 export enum EPaymentStatus {

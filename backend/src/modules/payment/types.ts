@@ -43,10 +43,20 @@ export enum EEventKind {
 }
 
 export interface IPaymentResponse {
-  created: string;
+  created?: string;
   status: string;
-  depositId: string;
-  payoutId: string;
+  depositId?: string;
+  payoutId?: string;
+  errorMessage?: string;
+  message?: string;
+  rejectionReason?: {
+    rejectionCode?: string;
+    rejectionMessage?: string;
+  };
+  failureReason?: {
+    failureCode?: string;
+    failureMessage?: string;
+  };
 }
 
 export interface ITransactionResponse {
