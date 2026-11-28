@@ -78,13 +78,21 @@ function isValidRwandaPhone(formatted: string): boolean {
   return /^2507[2389]\d{7}$/.test(formatted);
 }
 
+function isProductionRuntime(): boolean {
+  return (
+    process.env.ENVIRONMENT === "production" ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.ENVIRONMENT !== "development" &&
+      process.env.ENVIRONMENT !== "sandbox")
+  );
+}
+
 function getPawapayBaseUrl(): string {
-  const url =
-    process.env.ENVIRONMENT === "production"
-      ? process.env.PAWAPAY_BASE_URL_PROD || "https://api.pawapay.cloud"
-      : process.env.PAWAPAY_BASE_URL_DEV ||
-        process.env.PAWAPAY_BASE_URL_PROD ||
-        "https://api.sandbox.pawapay.cloud";
+  const url = isProductionRuntime()
+    ? process.env.PAWAPAY_BASE_URL_PROD || "https://api.pawapay.cloud"
+    : process.env.PAWAPAY_BASE_URL_DEV ||
+      process.env.PAWAPAY_BASE_URL_PROD ||
+      "https://api.sandbox.pawapay.cloud";
   return url.replace(/\/+$/, "");
 }
 
@@ -276,6 +284,12 @@ export default class SupportsController {
     }
 
     if (!isPawapayConfigured()) {
+      if (isProductionRuntime() || process.env.ALLOW_MOCK_PAYMENTS !== "true") {
+        throw createHttpError(
+          "Real Mobile Money payouts are not active because PAWAPAY_TOKEN is not configured on the server. No money was sent.",
+          503
+        );
+      }
       return {
         payoutId: body.referenceId,
         status: "PAID",
@@ -347,13 +361,6 @@ export default class SupportsController {
         "PawaPay payout error:",
         e?.response?.data || e?.message || e
       );
-      if (process.env.ENVIRONMENT !== "production") {
-        return {
-          payoutId: body.referenceId,
-          status: "PAID",
-          isLive: false,
-        };
-      }
 
       const providerHttpStatus = e?.response?.status;
       if (providerHttpStatus === 401 || providerHttpStatus === 403) {
