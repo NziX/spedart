@@ -19,7 +19,7 @@ function baseRequestInterceptor(config: InternalAxiosRequestConfig) {
 	if (typeof window !== "undefined") {
 		const token = localStorage.getItem("sptAdToken");
 
-		if (config.url?.includes("/")) {
+		if (token && config.url?.includes("/")) {
 			config.headers["Authorization"] = `Bearer ${token}`;
 		}
 	}

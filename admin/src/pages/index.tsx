@@ -10,7 +10,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import useAuth from "@/hooks/useAuth";
-import { loginSchema } from "@/types/auth";
 import { notifications } from "@mantine/notifications";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 import { FormEvent, useState } from "react";
@@ -25,16 +24,16 @@ export default function Login() {
 	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 
-		const validateFields = loginSchema.safeParse({ email, password });
-
-		if (!validateFields) {
+		const trimmedEmail = (email || "").trim();
+		if (!trimmedEmail || !password) {
 			notifications.show({
-				message: "Invalid field data",
+				message: "Please enter your email (or username) and password",
+				color: "red",
 			});
 			return;
 		}
 
-		login(email!, password!);
+		login(trimmedEmail, password);
 	};
 	return (
 		<>
@@ -46,15 +45,16 @@ export default function Login() {
 					<CardHeader>
 						<CardTitle className="text-2xl">Login</CardTitle>
 						<CardDescription>
-							Enter your email below to login to your account.
+							Enter your admin email or username below to sign in.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="grid gap-4">
 						<div className="grid gap-2">
-							<Label htmlFor="email">username</Label>
+							<Label htmlFor="email">Email or Username</Label>
 							<Input
 								id="email"
-								type="email"
+								type="text"
+								placeholder="admin@spedart.com"
 								required
 								onChange={(e) => setEmail(e?.target?.value)}
 							/>
@@ -81,7 +81,7 @@ export default function Login() {
 							className="w-full"
 							disabled={loggingIn}
 						>
-							Sign in
+							{loggingIn ? "Signing in..." : "Sign in"}
 						</Button>
 					</CardFooter>
 				</Card>

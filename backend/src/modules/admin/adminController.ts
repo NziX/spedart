@@ -119,7 +119,21 @@ export default class AdminController {
   public static async loginAdmin(req: Request, res: Response) {
     try {
       const { email, password } = req.body;
-      const admin = await Admin.findOne({ email: email });
+      const identifier = typeof email === "string" ? email.trim() : "";
+
+      if (!identifier || !password) {
+        return res.status(400).json({
+          success: false,
+          message: "Email (or username) and password are required",
+        });
+      }
+
+      const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const caseInsensitive = new RegExp(`^${escaped}$`, "i");
+      const admin = await Admin.findOne({
+        $or: [{ email: caseInsensitive }, { username: caseInsensitive }],
+      });
+
       if (!admin) {
         return res.status(404).json({
           success: false,

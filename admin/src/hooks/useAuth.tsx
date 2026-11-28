@@ -79,18 +79,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 			router.push("/dashboard");
 		} catch (error: any) {
 			console.log(error);
-			if (error?.response?.status === 400) {
-				notifications.show({
-					message:
-						error?.response?.data?.message ?? "An error occurred",
-					color: "red",
-				});
-			} else {
-				notifications.show({
-					message: "An error occurred",
-					color: "red",
-				});
-			}
+			const serverMessage = error?.response?.data?.message;
+			notifications.show({
+				message:
+					serverMessage ||
+					(error?.code === "ERR_NETWORK"
+						? "Cannot reach the server. Please wait a moment and try again."
+						: "An error occurred while signing in"),
+				color: "red",
+			});
 		} finally {
 			setLoggingIn(false);
 		}
@@ -114,18 +111,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 			callback && callback();
 		} catch (error: any) {
 			console.log(error);
-			if (error?.response?.status === 400) {
-				notifications.show({
-					message:
-						error?.response?.data?.message ?? "An error occurred",
-					color: "red",
-				});
-			} else {
-				notifications.show({
-					message: "An error occurred",
-					color: "red",
-				});
-			}
+			const serverMessage = error?.response?.data?.message;
+			notifications.show({
+				message:
+					serverMessage ||
+					(error?.code === "ERR_NETWORK"
+						? "Cannot reach the server. Please wait a moment and try again."
+						: "An error occurred while signing in"),
+				color: "red",
+			});
 		} finally {
 			setSigningUp(false);
 		}
