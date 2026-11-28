@@ -151,6 +151,14 @@ export default class SupportsController {
       const { formatted: formattedPhone, correspondent } =
         formatRwandaPhone(rawPhone);
 
+      if (!isValidRwandaPhone(formattedPhone)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Please enter a valid Rwandan Mobile Money number (e.g. 078xxxxxxx or 072xxxxxxx).",
+        });
+      }
+
       const paymentResult = await SupportsController.makePayment({
         amount: paymentRequest.amount,
         formattedNumber: formattedPhone,
@@ -200,9 +208,13 @@ export default class SupportsController {
       });
     } catch (error: any) {
       console.error("Error creating payment:", error);
-      return res.status(500).json({
+      const statusCode = error?.statusCode || 500;
+      return res.status(statusCode).json({
         success: false,
-        message: error?.message || "Internal server error",
+        message: extractPawapayErrorMessage(
+          error,
+          error?.message || "Internal server error"
+        ),
       });
     }
   }
@@ -213,7 +225,18 @@ export default class SupportsController {
     correspondent: "MTN_MOMO_RWA" | "AIRTEL_OAPI_RWA";
     referenceId: string;
   }): Promise<{ depositId: string; status: string; isLive: boolean }> {
+    const wholeAmount = normalizeRwfPayoutAmount(body.amount);
+    if (wholeAmount < 1) {
+      throw createHttpError("Payment amount must be at least 1 RWF", 400);
+    }
+
     if (!isPawapayConfigured()) {
+      if (isProductionRuntime() || process.env.ALLOW_MOCK_PAYMENTS !== "true") {
+        throw createHttpError(
+          "Mobile Money payments are not active because PAWAPAY_TOKEN is not configured on the server. No payment was processed.",
+          503
+        );
+      }
       return {
         depositId: body.referenceId,
         status: "PAID",
@@ -223,7 +246,7 @@ export default class SupportsController {
 
     try {
       const paymentBody: TDepositRequest = {
-        amount: body.amount.toString(),
+        amount: wholeAmount.toFixed(0),
         depositId: body.referenceId,
         currency: "RWF",
         correspondent: body.correspondent,
@@ -238,7 +261,7 @@ export default class SupportsController {
         statementDescription: "SpedArt",
       };
 
-      const token = process.env.PAWAPAY_TOKEN;
+      const token = process.env.PAWAPAY_TOKEN?.trim();
       const baseUrl = getPawapayBaseUrl();
 
       const payment = await axios.post<IPaymentResponse>(
@@ -248,27 +271,61 @@ export default class SupportsController {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          timeout: 15000,
         }
       );
 
+      const gatewayStatus = (payment.data?.status || "PENDING").toUpperCase();
+      if (gatewayStatus === "REJECTED" || gatewayStatus === "FAILED") {
+        const reason =
+          payment.data?.rejectionReason?.rejectionMessage ||
+          payment.data?.failureReason?.failureMessage ||
+          payment.data?.rejectionReason?.rejectionCode ||
+          payment.data?.errorMessage ||
+          payment.data?.message ||
+          "Payment request was rejected by the mobile money provider.";
+        throw createHttpError(reason, 400);
+      }
+
+      if (gatewayStatus === "DUPLICATE_IGNORED") {
+        throw createHttpError(
+          "Duplicate payment reference detected. Please try again.",
+          409
+        );
+      }
+
       return {
-        depositId: payment.data.depositId || body.referenceId,
-        status: payment.data.status || "PENDING",
+        depositId: payment.data?.depositId || body.referenceId,
+        status: gatewayStatus,
         isLive: true,
       };
     } catch (e: any) {
+      if ((e as any)?.statusCode) {
+        throw e;
+      }
+
       console.error(
         "PawaPay deposit error:",
         e?.response?.data || e?.message || e
       );
-      if (process.env.ENVIRONMENT !== "production") {
-        return {
-          depositId: body.referenceId,
-          status: "PAID",
-          isLive: false,
-        };
+
+      const providerHttpStatus = e?.response?.status;
+      if (providerHttpStatus === 401 || providerHttpStatus === 403) {
+        throw createHttpError(
+          "Mobile money gateway authentication failed. Please check PawaPay API configuration.",
+          502
+        );
       }
-      throw e;
+
+      const reason = extractPawapayErrorMessage(
+        e,
+        "Mobile money payment could not be initiated. Please check your phone number and try again."
+      );
+      const mappedStatus =
+        providerHttpStatus && providerHttpStatus >= 400 && providerHttpStatus < 500
+          ? 400
+          : 502;
+      throw createHttpError(reason, mappedStatus);
     }
   }
 
@@ -1021,27 +1078,32 @@ export default class SupportsController {
       if (isPawapayConfigured()) {
         try {
           const baseUrl = getPawapayBaseUrl();
-          const token = process.env.PAWAPAY_TOKEN;
+          const token = process.env.PAWAPAY_TOKEN?.trim();
           const checkRes = await axios.get(
             `${baseUrl}/deposits/${payment.referenceId}`,
             {
               headers: {
                 Authorization: `Bearer ${token}`,
               },
+              timeout: 8000,
             }
           );
 
-          const depositData = Array.isArray(checkRes.data)
-            ? checkRes.data[0]
-            : checkRes.data;
+          const depositData = extractPawapayPollRecord(checkRes.data);
+          const remoteStatus = (depositData?.status || "").toUpperCase();
 
-          if (depositData && depositData.status === "COMPLETED") {
-            payment.status = "PAID";
-            await payment.save();
+          if (remoteStatus === "COMPLETED" || remoteStatus === "PAID") {
+            const settled = await Payment.findOneAndUpdate(
+              { _id: payment._id, status: { $ne: "PAID" } },
+              { status: "PAID" },
+              { new: true }
+            );
 
-            await Artist.findByIdAndUpdate(payment.artist, {
-              $inc: { balance: payment.afterCharge },
-            });
+            if (settled && settled.artist) {
+              await Artist.findByIdAndUpdate(settled.artist, {
+                $inc: { balance: settled.afterCharge },
+              });
+            }
 
             const trackToken = generateTrackToken({
               payload: payment.referenceId,
@@ -1050,30 +1112,43 @@ export default class SupportsController {
 
             return res.status(200).json({
               success: true,
-              payment,
+              payment: settled || payment,
               trackToken,
               message: "Payment was successful",
             });
-          } else if (depositData && depositData.status === "FAILED") {
+          } else if (remoteStatus === "FAILED" || remoteStatus === "REJECTED") {
             payment.status = "FAILED";
             await payment.save();
             return res.status(400).json({
               success: false,
-              message: "Payment failed on mobile network",
+              message:
+                depositData?.failureReason?.failureMessage ||
+                depositData?.rejectionReason?.rejectionMessage ||
+                "Payment failed on mobile network",
             });
           }
         } catch (pawapayErr) {
           console.error("Error polling PawaPay status:", pawapayErr);
         }
+
+        return res.status(402).json({
+          message: "Payment Required - Waiting for confirmation on your phone",
+          success: false,
+        });
       }
 
-      if (process.env.ENVIRONMENT !== "production" || !isPawapayConfigured()) {
-        payment.status = "PAID";
-        await payment.save();
+      if (!isProductionRuntime() && process.env.ALLOW_MOCK_PAYMENTS === "true") {
+        const settled = await Payment.findOneAndUpdate(
+          { _id: payment._id, status: { $ne: "PAID" } },
+          { status: "PAID" },
+          { new: true }
+        );
 
-        await Artist.findByIdAndUpdate(payment.artist, {
-          $inc: { balance: payment.afterCharge },
-        });
+        if (settled && settled.artist) {
+          await Artist.findByIdAndUpdate(settled.artist, {
+            $inc: { balance: settled.afterCharge },
+          });
+        }
 
         const trackToken = generateTrackToken({
           payload: payment.referenceId,
@@ -1082,14 +1157,15 @@ export default class SupportsController {
 
         return res.status(200).json({
           success: true,
-          payment,
+          payment: settled || payment,
           trackToken,
           message: "Payment verified successfully",
         });
       }
 
-      return res.status(402).json({
-        message: "Payment Required - Waiting for confirmation on your phone",
+      return res.status(503).json({
+        message:
+          "Mobile Money verification is not configured on the server (PAWAPAY_TOKEN is missing).",
         success: false,
       });
     } catch (e) {
