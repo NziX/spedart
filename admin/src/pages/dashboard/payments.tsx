@@ -1,11 +1,11 @@
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import TableWrapper from "@/components/tables/TableWrapper";
-import React, { useMemo } from "react";
-import { faker } from "@faker-js/faker";
+import React, { useState } from "react";
 import { Column } from "@/components/tables/Table";
 import { EPaymentStatus, Payment } from "@/types";
-import { Button } from "@mantine/core";
+import { Button, Modal, Text, Group } from "@mantine/core";
 import { Badge } from "@/components/ui/badge";
+import { notifications } from "@mantine/notifications";
 import useSWR from "swr";
 import axios from "@/lib/axios.config";
 
@@ -59,6 +59,9 @@ const columns: Column<Payment>[] = [
 ];
 
 export default function Payments() {
+	const [confirmOpen, setConfirmOpen] = useState(false);
+	const [resetting, setResetting] = useState(false);
+
 	const {
 		data: payments,
 		error,
@@ -69,8 +72,72 @@ export default function Payments() {
 		return data?.supports;
 	});
 
+	const handleResetAllPayments = async () => {
+		setResetting(true);
+		try {
+			const res = await axios.post("/supports/admin-reset-payments");
+			notifications.show({
+				title: "Payments Reset",
+				message:
+					res.data?.message ||
+					"All payments and balances have been reset to 0.",
+				color: "green",
+			});
+			setConfirmOpen(false);
+			mutate();
+		} catch (err: any) {
+			notifications.show({
+				title: "Reset Failed",
+				message:
+					err?.response?.data?.message || "Failed to reset payments.",
+				color: "red",
+			});
+		} finally {
+			setResetting(false);
+		}
+	};
+
 	return (
 		<DashboardLayout>
+			<div className="mb-4 flex justify-end">
+				<Button
+					color="red"
+					variant="filled"
+					onClick={() => setConfirmOpen(true)}
+				>
+					Reset All Payments to 0
+				</Button>
+			</div>
+
+			<Modal
+				opened={confirmOpen}
+				onClose={() => !resetting && setConfirmOpen(false)}
+				title="Reset All Payments to 0"
+				centered
+			>
+				<Text size="sm" mb="md">
+					This will permanently delete all existing payment records and reset all
+					artist and platform balances to 0 RWF. Everyone will need to pay again
+					to listen to any song. Are you sure you want to continue?
+				</Text>
+				<Group justify="flex-end">
+					<Button
+						variant="default"
+						onClick={() => setConfirmOpen(false)}
+						disabled={resetting}
+					>
+						Cancel
+					</Button>
+					<Button
+						color="red"
+						loading={resetting}
+						onClick={handleResetAllPayments}
+					>
+						Confirm Reset to 0
+					</Button>
+				</Group>
+			</Modal>
+
 			<TableWrapper
 				title="Payments"
 				description="All payments made on the platform, either support or song purchase"

@@ -47,9 +47,7 @@ export function PurchasePaymentForm({
 
   const verifyPayment = async () => {
     setLoading(true);
-    const activeRefId =
-      localStorage.getItem(`referenceId_${art._id}`) ||
-      localStorage.getItem("referenceId");
+    const activeRefId = localStorage.getItem(`referenceId_v2_${art._id}`);
 
     if (!activeRefId) {
       setLoading(false);
@@ -68,8 +66,9 @@ export function PurchasePaymentForm({
           message: "Your payment has been successfully verified!",
           color: "green",
         });
-        localStorage.setItem(`streamToken_${art._id}`, res.data.trackToken);
+        localStorage.setItem(`streamToken_v2_${art._id}`, res.data.trackToken);
         localStorage.removeItem("streamToken");
+        localStorage.removeItem(`streamToken_${art._id}`);
         setGlobalPaymentStatus("SUCCESSFUL");
         setLoading(false);
         onSuccess();
@@ -110,8 +109,7 @@ export function PurchasePaymentForm({
       const refId =
         res.data.referenceId || res.data.support?.referenceId;
       if (refId) {
-        localStorage.setItem(`referenceId_${art._id}`, refId);
-        localStorage.setItem("referenceId", refId);
+        localStorage.setItem(`referenceId_v2_${art._id}`, refId);
       }
 
       if (res.data.trackToken) {
@@ -120,8 +118,9 @@ export function PurchasePaymentForm({
           message: "Payment processed successfully! Loading song...",
           color: "green",
         });
-        localStorage.setItem(`streamToken_${art._id}`, res.data.trackToken);
+        localStorage.setItem(`streamToken_v2_${art._id}`, res.data.trackToken);
         localStorage.removeItem("streamToken");
+        localStorage.removeItem(`streamToken_${art._id}`);
         setGlobalPaymentStatus("SUCCESSFUL");
         setLoading(false);
         onSuccess();

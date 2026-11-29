@@ -54,12 +54,20 @@ export default function PreReleaseView() {
   const isDraggingRef = useRef(false);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      // Clear any pre-reset global tokens
+      localStorage.removeItem("streamToken");
+      localStorage.removeItem("referenceId");
+    }
     if (typeof window !== "undefined" && data?.art?._id) {
-      const songToken = localStorage.getItem(`streamToken_${data.art._id}`);
+      localStorage.removeItem(`streamToken_${data.art._id}`);
+      localStorage.removeItem(`referenceId_${data.art._id}`);
+      const songToken = localStorage.getItem(`streamToken_v2_${data.art._id}`);
       if (songToken) {
         setPayment("SUCCESSFUL");
       } else {
         setPayment("FAILED");
+        setError(null);
       }
     }
   }, [setPayment, data?.art?._id]);
@@ -119,9 +127,9 @@ export default function PreReleaseView() {
     const songId = data?.art?._id;
     if (!songId) return;
 
-    const songToken = localStorage.getItem(`streamToken_${songId}`);
+    const songToken = localStorage.getItem(`streamToken_v2_${songId}`);
     if (!songToken) {
-      setError("Please purchase this song to listen.");
+      setError(null);
       setPayment("FAILED");
       return;
     }
@@ -143,10 +151,13 @@ export default function PreReleaseView() {
       setAudioBuffer(buffer);
     } catch (error: any) {
       console.error("Failed to fetch and decrypt stream:", error);
-      if (error?.response?.status === 403 || error?.response?.status === 401) {
+      const status = error?.response?.status;
+      if (status === 400 || status === 401 || status === 402 || status === 403) {
         setPayment("FAILED");
+        localStorage.removeItem(`streamToken_v2_${songId}`);
         localStorage.removeItem(`streamToken_${songId}`);
-        setError("Access not authorized for this song. Please purchase to listen.");
+        localStorage.removeItem("streamToken");
+        setError(null);
       } else {
         setError("Failed to load audio. Please try again.");
       }

@@ -40,12 +40,22 @@ const trackAuthValidator = async (
 
   let tokenArtId: string | undefined;
   let referenceId: string | undefined;
+  let tokenVersion: number | undefined;
 
   if (typeof tokenPayload === 'object' && tokenPayload !== null) {
     tokenArtId = tokenPayload.artId ? tokenPayload.artId.toString() : undefined;
     referenceId = tokenPayload.referenceId ? tokenPayload.referenceId.toString() : undefined;
+    tokenVersion = tokenPayload.v;
   } else if (typeof tokenPayload === 'string') {
     referenceId = tokenPayload;
+  }
+
+  // Require current token version (v2) so all pre-reset tokens are invalidated
+  if (tokenVersion !== 2) {
+    return res.status(401).json({
+      success: false,
+      message: 'Unauthorized. Please purchase this song to listen.',
+    });
   }
 
   // 1. If token specifically embeds an artId, it must match the requested artId

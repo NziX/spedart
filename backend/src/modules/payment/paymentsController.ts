@@ -187,6 +187,7 @@ export default class SupportsController {
           payload: {
             referenceId: newPayment.referenceId,
             artId: (newPayment.art?._id || newPayment.art)?.toString(),
+            v: 2,
           },
         });
 
@@ -1068,6 +1069,7 @@ export default class SupportsController {
           payload: {
             referenceId: payment.referenceId,
             artId: (payment.art?._id || payment.art)?.toString(),
+            v: 2,
           },
         });
 
@@ -1113,6 +1115,7 @@ export default class SupportsController {
               payload: {
                 referenceId: payment.referenceId,
                 artId: (settled?.art?._id || settled?.art || payment.art?._id || payment.art)?.toString(),
+                v: 2,
               },
             });
 
@@ -1160,6 +1163,7 @@ export default class SupportsController {
           payload: {
             referenceId: payment.referenceId,
             artId: (settled?.art?._id || settled?.art || payment.art?._id || payment.art)?.toString(),
+            v: 2,
           },
         });
 
@@ -1502,6 +1506,34 @@ export default class SupportsController {
       res.status(500).json({
         success: false,
         message: "Failed to get total payments",
+      });
+    }
+  }
+
+  public static async resetAllPayments(req: Request, res: Response) {
+    try {
+      const deletedResult = await Payment.deleteMany({});
+      await Artist.updateMany(
+        {},
+        {
+          $set: {
+            balance: 0,
+            paidAmount: 0,
+            pendingWithdrawal: false,
+          },
+        }
+      );
+
+      return res.status(200).json({
+        success: true,
+        deletedCount: deletedResult.deletedCount ?? 0,
+        message: `All payments and balances have been reset to 0 (${deletedResult.deletedCount ?? 0} records cleared). Everyone will need to pay again to listen.`,
+      });
+    } catch (error) {
+      console.error("Error resetting all payments:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to reset payments",
       });
     }
   }

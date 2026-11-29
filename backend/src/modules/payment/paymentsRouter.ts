@@ -60,6 +60,11 @@ router.post(
   adminAuthValidator,
   SupportsController.withdrawAdminIncome
 );
+router.post(
+  '/admin-reset-payments',
+  adminAuthValidator,
+  SupportsController.resetAllPayments
+);
 router.get(
   '/verify-withdrawal/:referenceId',
   artistAuthValidator,
