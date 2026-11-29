@@ -2,14 +2,13 @@ import jwt = require('jsonwebtoken');
 
 export const generateTrackToken = ({
   payload,
-  expiresIn = '7d',
+  expiresIn,
 }: {
   payload: any;
   expiresIn?: string;
 }) => {
-  return jwt.sign({ payload }, process.env.SECRET as string, {
-    expiresIn,
-  });
+  const signOptions = expiresIn ? { expiresIn } : {};
+  return jwt.sign({ payload }, process.env.SECRET as string, signOptions);
 };
 
 export const generateToken = (payload) => {

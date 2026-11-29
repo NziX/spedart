@@ -184,8 +184,10 @@ export default class SupportsController {
         });
 
         const trackToken = generateTrackToken({
-          payload: newPayment.referenceId,
-          expiresIn: "7d",
+          payload: {
+            referenceId: newPayment.referenceId,
+            artId: (newPayment.art?._id || newPayment.art)?.toString(),
+          },
         });
 
         return res.status(200).json({
@@ -1063,8 +1065,10 @@ export default class SupportsController {
 
       if (payment.status === "PAID") {
         const trackToken = generateTrackToken({
-          payload: payment.referenceId,
-          expiresIn: "7d",
+          payload: {
+            referenceId: payment.referenceId,
+            artId: (payment.art?._id || payment.art)?.toString(),
+          },
         });
 
         return res.status(200).json({
@@ -1106,8 +1110,10 @@ export default class SupportsController {
             }
 
             const trackToken = generateTrackToken({
-              payload: payment.referenceId,
-              expiresIn: "7d",
+              payload: {
+                referenceId: payment.referenceId,
+                artId: (settled?.art?._id || settled?.art || payment.art?._id || payment.art)?.toString(),
+              },
             });
 
             return res.status(200).json({
@@ -1151,8 +1157,10 @@ export default class SupportsController {
         }
 
         const trackToken = generateTrackToken({
-          payload: payment.referenceId,
-          expiresIn: "7d",
+          payload: {
+            referenceId: payment.referenceId,
+            artId: (settled?.art?._id || settled?.art || payment.art?._id || payment.art)?.toString(),
+          },
         });
 
         return res.status(200).json({

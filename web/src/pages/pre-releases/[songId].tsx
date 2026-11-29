@@ -54,10 +54,15 @@ export default function PreReleaseView() {
   const isDraggingRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && localStorage.getItem("streamToken")) {
-      setPayment("SUCCESSFUL");
+    if (typeof window !== "undefined" && data?.art?._id) {
+      const songToken = localStorage.getItem(`streamToken_${data.art._id}`);
+      if (songToken) {
+        setPayment("SUCCESSFUL");
+      } else {
+        setPayment("FAILED");
+      }
     }
-  }, [setPayment]);
+  }, [setPayment, data?.art?._id]);
 
   const fetchAndDecryptStream = useCallback(async (url: string) => {
     const userToken = typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -111,13 +116,21 @@ export default function PreReleaseView() {
   const fetchAndDecodeAudio = useCallback(async () => {
     if (audioBuffer) return; // Prevent re-fetching if we already have the audio buffer
 
+    const songId = data?.art?._id;
+    if (!songId) return;
+
+    const songToken = localStorage.getItem(`streamToken_${songId}`);
+    if (!songToken) {
+      setError("Please purchase this song to listen.");
+      setPayment("FAILED");
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
       const decryptedData = await fetchAndDecryptStream(
-        `/arts/stream-art/${data?.art._id}?streamToken=${localStorage.getItem(
-          "streamToken",
-        )}`,
+        `/arts/stream-art/${songId}?streamToken=${songToken}`,
       );
 
       if (!audioContextRef.current) {
@@ -128,14 +141,20 @@ export default function PreReleaseView() {
       const buffer =
         await audioContextRef.current.decodeAudioData(decryptedData);
       setAudioBuffer(buffer);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to fetch and decrypt stream:", error);
-      setError("Failed to load audio. Please try again.");
+      if (error?.response?.status === 403 || error?.response?.status === 401) {
+        setPayment("FAILED");
+        localStorage.removeItem(`streamToken_${songId}`);
+        setError("Access not authorized for this song. Please purchase to listen.");
+      } else {
+        setError("Failed to load audio. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data?.art._id, audioBuffer]);
+  }, [data?.art?._id, audioBuffer, fetchAndDecryptStream, setPayment]);
 
   useEffect(() => {
     if (payment === "SUCCESSFUL") {
@@ -153,6 +172,15 @@ export default function PreReleaseView() {
       progressIntervalRef.current = undefined;
     }
   }, []);
+
+  useEffect(() => {
+    stopPlayback();
+    setAudioBuffer(null);
+    setIsPlaying(false);
+    setProgress(0);
+    pausedAtRef.current = 0;
+    startTimeRef.current = 0;
+  }, [data?.art?._id, stopPlayback]);
 
   const startPlayback = useCallback(
     (startFrom: number = pausedAtRef.current) => {
