@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
 import { generateVerificationCode } from '../../utils';
-import { comparePassword } from '../../utils/bcrypt';
+import { comparePassword, hashPassword } from '../../utils/bcrypt';
 import { sendEmail } from '../../utils/nodemailer';
 import { sendSMS } from '../../utils/sms';
 import { validateEmailExistence } from '../../utils/emailValidator';
 import Artist from './artistModel';
+import PendingArtist from './pendingArtistModel';
 import { validateArtist } from './artistValidator';
 import Art from '../art/artModel';
 import { generateToken } from '../../utils/jwt';
@@ -14,9 +15,25 @@ import { AiVerificationService } from '../../services/aiVerificationService';
 export default class ArtistsController {
   public static async createArtist(req: Request, res: Response) {
     try {
-      const artist = validateArtist(req.body);
+      // Honeypot bot-trap check: real users leave this hidden field empty
+      const honeypotValue =
+        typeof req.body?.website === 'string'
+          ? req.body.website.trim()
+          : typeof req.body?.honeypot === 'string'
+            ? req.body.honeypot.trim()
+            : '';
 
-      const existingEmail = await Artist.findOne({ email: artist.email });
+      if (honeypotValue.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Registration blocked by spam protection.',
+        });
+      }
+
+      const artist = validateArtist(req.body);
+      const normalizedEmail = artist.email.trim().toLowerCase();
+
+      const existingEmail = await Artist.findOne({ email: normalizedEmail });
       if (existingEmail) {
         return res.status(400).json({
           success: false,
@@ -34,7 +51,7 @@ export default class ArtistsController {
       }
 
       // Check whether the email domain actually exists and accepts mail
-      const domainCheck = await validateEmailExistence(artist.email);
+      const domainCheck = await validateEmailExistence(normalizedEmail);
       if (!domainCheck.valid) {
         return res.status(400).json({
           success: false,
@@ -47,9 +64,9 @@ export default class ArtistsController {
       const emailCode = generateVerificationCode();
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
 
-      // Dispatch the verification email before creating the artist record
+      // Dispatch the verification email before saving anything
       const emailResult = await sendEmail({
-        to: artist.email,
+        to: normalizedEmail,
         subject: 'Verify Your Email Address - SpedArt',
         body: `
           <p>Welcome to <strong>SpedArt</strong>, ${artist.stageName || artist.firstName}!</p>
@@ -64,7 +81,6 @@ export default class ArtistsController {
       });
 
       if (!emailResult.sent) {
-        // Log the raw email error for debugging on Render
         console.error('[createArtist] Email send failed:', emailResult.error);
         return res.status(400).json({
           success: false,
@@ -73,27 +89,34 @@ export default class ArtistsController {
         });
       }
 
-      // Explicitly set status to pending; only email verification required
-      const newArtist = await Artist.create({
-        ...artist,
-        status: 'pending',
-        isEmailVerified: false,
-        isPhoneVerified: true,
-        emailVerification: {
-          code: emailCode,
-          expiresAt,
+      // Hold signup in PendingArtist until email verification succeeds (never pollute Artist table)
+      const hashedPassword = await hashPassword(artist.password);
+      await PendingArtist.findOneAndUpdate(
+        { email: normalizedEmail },
+        {
+          firstName: artist.firstName,
+          lastName: artist.lastName,
+          stageName: artist.stageName,
+          phoneNumber: artist.phoneNumber,
+          email: normalizedEmail,
+          password: hashedPassword,
+          emailVerification: {
+            code: emailCode,
+            expiresAt,
+          },
+          createdAt: new Date(),
         },
-      });
+        { upsert: true, new: true }
+      );
 
       return res.status(201).json({
         success: true,
         message: 'Verification code sent to your email. Please check your inbox.',
         artist: {
-          _id: newArtist._id,
-          firstName: newArtist.firstName,
-          lastName: newArtist.lastName,
-          email: newArtist.email,
-          phoneNumber: newArtist.phoneNumber,
+          firstName: artist.firstName,
+          lastName: artist.lastName,
+          email: normalizedEmail,
+          phoneNumber: artist.phoneNumber,
           isEmailVerified: false,
           isPhoneVerified: true,
         },
@@ -117,11 +140,80 @@ export default class ArtistsController {
         });
       }
 
-      const artist = await Artist.findOne({ email });
+      const normalizedEmail = String(email).trim().toLowerCase();
+
+      // 1. Check PendingArtist first (new flow: account is only created after email verification)
+      const pending = await PendingArtist.findOne({ email: normalizedEmail });
+      if (pending) {
+        if (
+          !pending.emailVerification ||
+          pending.emailVerification.code?.toString() !== code.toString().trim()
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid email verification code',
+          });
+        }
+
+        if (
+          pending.emailVerification.expiresAt &&
+          pending.emailVerification.expiresAt < new Date()
+        ) {
+          return res.status(400).json({
+            success: false,
+            message:
+              'Email verification code has expired. Please request a new one.',
+          });
+        }
+
+        const existingArtist = await Artist.findOne({
+          $or: [{ email: normalizedEmail }, { phoneNumber: pending.phoneNumber }],
+        });
+        if (existingArtist) {
+          await PendingArtist.deleteOne({ _id: pending._id });
+          return res.status(400).json({
+            success: false,
+            message: 'An account with this email or phone number already exists.',
+          });
+        }
+
+        const createdArtist = await Artist.create({
+          firstName: pending.firstName,
+          lastName: pending.lastName,
+          stageName: pending.stageName,
+          phoneNumber: pending.phoneNumber,
+          email: pending.email,
+          password: pending.password,
+          status: 'pending',
+          isEmailVerified: true,
+          isPhoneVerified: true,
+        });
+
+        await PendingArtist.deleteOne({ _id: pending._id });
+
+        return res.status(200).json({
+          success: true,
+          message: 'Email verified successfully!',
+          isEmailVerified: true,
+          isPhoneVerified: true,
+          artist: {
+            _id: createdArtist._id,
+            firstName: createdArtist.firstName,
+            lastName: createdArtist.lastName,
+            email: createdArtist.email,
+            phoneNumber: createdArtist.phoneNumber,
+            isEmailVerified: true,
+            isPhoneVerified: true,
+          },
+        });
+      }
+
+      // 2. Fallback for legacy unverified Artist records already in DB
+      const artist = await Artist.findOne({ email: normalizedEmail });
       if (!artist) {
         return res.status(404).json({
           success: false,
-          message: 'Artist not found',
+          message: 'Registration not found or expired. Please sign up again.',
         });
       }
 
@@ -250,11 +342,52 @@ export default class ArtistsController {
         });
       }
 
-      const artist = await Artist.findOne({ email });
+      const normalizedEmail = String(email).trim().toLowerCase();
+      const pending = await PendingArtist.findOne({ email: normalizedEmail });
+
+      if (pending) {
+        const code = generateVerificationCode();
+        pending.emailVerification = {
+          code,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        };
+        await pending.save();
+
+        const emailResult = await sendEmail({
+          to: pending.email,
+          subject: 'Your New Verification Code - SpedArt',
+          body: `
+            <p>Hello ${pending.stageName || pending.firstName},</p>
+            <p>Here is your new verification code for your <strong>SpedArt</strong> account:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <span style="display: inline-block; padding: 12px 28px; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #4F46E5; background-color: #EEF2FF; border-radius: 8px; border: 1px dashed #6366F1;">
+                ${code}
+              </span>
+            </div>
+            <p style="color: #6B7280; font-size: 14px;">This code will expire in 15 minutes.</p>
+          `,
+        });
+
+        if (!emailResult.sent) {
+          return res.status(400).json({
+            success: false,
+            message:
+              emailResult.error ||
+              'Could not deliver verification email to this address. Please verify that your email exists and is active.',
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: 'Verification code resent to your email.',
+        });
+      }
+
+      const artist = await Artist.findOne({ email: normalizedEmail });
       if (!artist) {
         return res.status(404).json({
           success: false,
-          message: 'Artist not found',
+          message: 'Registration not found or expired. Please sign up again.',
         });
       }
 

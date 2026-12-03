@@ -20,6 +20,7 @@ export default function Registration() {
         const email = form.get('email') as string;
         const phoneNumber = form.get('phoneNumber') as string;
         const password = form.get("password") as string;
+        const website = (form.get('website') as string) || '';
 
         const agreed_to_terms = form.get('agreed_to_terms') as string;
         if (agreed_to_terms !== 'on') {
@@ -29,7 +30,7 @@ export default function Registration() {
             })
             return;
         }
-        signup({ firstName, lastName, stageName, email, phoneNumber, password });
+        signup({ firstName, lastName, stageName, email, phoneNumber, password, website });
     }
 
     return (
@@ -42,6 +43,15 @@ export default function Registration() {
                 onSubmit={handleSubmit}
                 className='w-full max-w-xl mx-auto space-y-6 pt-4 flex flex-col items-center'
             >
+                {/* Honeypot field to catch automated spam bots */}
+                <input
+                    type='text'
+                    name='website'
+                    tabIndex={-1}
+                    autoComplete='off'
+                    aria-hidden='true'
+                    style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, width: 0 }}
+                />
                 <div className='grid gap-2 grid-cols-1 sm:grid-cols-2 w-full'>
                     <div className='grid gap-2'>
                         <Label htmlFor='firstName'>First Name</Label>

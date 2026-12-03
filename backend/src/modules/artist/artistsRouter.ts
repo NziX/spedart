@@ -5,10 +5,11 @@ import {
   artistAuthValidator,
   requireApprovedArtist,
 } from '../../middlewares/auth';
+import { signupRateLimiter } from '../../middlewares/rateLimit';
 
 const router = Router();
 
-router.post('/signup', ArtistsController.createArtist);
+router.post('/signup', signupRateLimiter, ArtistsController.createArtist);
 router.post('/login', ArtistsController.loginArtist);
 router.get('/', ArtistsController.getArtists);
 router.get('/all-ids', ArtistsController.getAllArtistIds);
@@ -36,7 +37,7 @@ router.put(
 // Email and Phone verification routes
 router.post('/verify-email', ArtistsController.verifyEmail);
 router.post('/verify-phone', ArtistsController.verifyPhone);
-router.post('/resend-email-code', ArtistsController.resendEmailCode);
+router.post('/resend-email-code', signupRateLimiter, ArtistsController.resendEmailCode);
 router.post('/resend-phone-code', ArtistsController.resendPhoneCode);
 router.post('/submit-national-id', ArtistsController.submitNationalId);
 router.post('/submit-live-face', ArtistsController.submitLiveFace);

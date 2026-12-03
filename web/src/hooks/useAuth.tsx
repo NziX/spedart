@@ -31,6 +31,7 @@ interface IAuthContext {
 	signup: (
 		artist: Partial<IArtist> & {
 			password: string;
+			website?: string;
 		}
 	) => void;
 	initialLoading: boolean;
@@ -178,7 +179,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		}
 	};
 
-	const signup = async (artist: Partial<IArtist> & { password: string }) => {
+	const signup = async (
+		artist: Partial<IArtist> & { password: string; website?: string }
+	) => {
 		setSigningUp(true);
 		try {
 			const { data } = await axios.post("/artists/signup", {

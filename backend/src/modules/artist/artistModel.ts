@@ -210,7 +210,11 @@ const artistSchema = new mongoose.Schema(
 
 artistSchema.pre("save", async function (next) {
   const artist = this as any;
-  if (artist.isModified("password")) {
+  if (
+    artist.isModified("password") &&
+    artist.password &&
+    !String(artist.password).startsWith("$2")
+  ) {
     artist.password = await hashPassword(artist.password);
   }
   next();
