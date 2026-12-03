@@ -32,6 +32,8 @@ export default function ArtistApprovals() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [artistToDelete, setArtistToDelete] = useState<Artist | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteAllPendingOpen, setDeleteAllPendingOpen] = useState(false);
+  const [isDeletingAllPending, setIsDeletingAllPending] = useState(false);
 
   const [idModalOpen, setIdModalOpen] = useState(false);
   const [selectedArtistForId, setSelectedArtistForId] = useState<Artist | null>(null);
@@ -137,6 +139,31 @@ export default function ArtistApprovals() {
   const openDeleteModal = (artist: Artist) => {
     setArtistToDelete(artist);
     setDeleteModalOpen(true);
+  };
+
+  const handleDeleteAllPending = async () => {
+    setIsDeletingAllPending(true);
+    try {
+      const { data } = await axios.delete("/admin/artists/pending");
+      notifications.show({
+        title: "Pending Artists Deleted",
+        message: data?.message || "All pending artists have been deleted.",
+        color: "teal",
+      });
+      setDeleteAllPendingOpen(false);
+      await mutate();
+      mutatePendingCount();
+      globalMutate("/admin/artists/pending-count");
+    } catch (error: any) {
+      notifications.show({
+        title: "Delete Failed",
+        message:
+          error?.response?.data?.message || "Failed to delete pending artists",
+        color: "red",
+      });
+    } finally {
+      setIsDeletingAllPending(false);
+    }
   };
 
   const handleDeleteArtist = async () => {
@@ -513,6 +540,17 @@ export default function ArtistApprovals() {
               Rejected
             </button>
           </div>
+          {activeTab === "pending" && (artists?.length ?? 0) > 0 && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setDeleteAllPendingOpen(true)}
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete All Pending ({artists?.length})
+            </Button>
+          )}
         </div>
 
         {/* Table */}
@@ -659,6 +697,40 @@ export default function ArtistApprovals() {
               className="gap-1.5"
             >
               {isDeleting ? "Deleting..." : "Delete Permanently"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete All Pending Artists Dialog */}
+      <Dialog open={deleteAllPendingOpen} onOpenChange={setDeleteAllPendingOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-5 h-5" /> Delete All Pending Artists
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete all{" "}
+              <strong>{artists?.length ?? 0}</strong> pending artist(s) and their
+              associated songs/likes/streams? Artists with active dashboard
+              balances will be skipped.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteAllPendingOpen(false)}
+              disabled={isDeletingAllPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isDeletingAllPending}
+              onClick={handleDeleteAllPending}
+              className="gap-1.5"
+            >
+              {isDeletingAllPending ? "Deleting..." : "Delete All Pending"}
             </Button>
           </DialogFooter>
         </DialogContent>

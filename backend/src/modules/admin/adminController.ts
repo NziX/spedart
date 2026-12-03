@@ -5,6 +5,7 @@ import { comparePassword } from "../../utils/bcrypt";
 import { generateToken } from "../../utils/jwt";
 import { getCurrentAdmin } from "../../utils/currentUser";
 import Artist from "../artist/artistModel";
+import PendingArtist from "../artist/pendingArtistModel";
 import Art from "../art/artModel";
 import Like from "../art/likeModel";
 import Streams from "../art/playsModel";
@@ -482,6 +483,61 @@ export default class AdminController {
       return res.status(500).json({
         success: false,
         message: error?.message || "Internal server error while deleting artist",
+      });
+    }
+  }
+
+  public static async deletePendingArtists(req: Request, res: Response) {
+    try {
+      const pendingArtists = await Artist.find({ status: "pending" });
+      const deletableIds: any[] = [];
+      let skippedWithFunds = 0;
+
+      for (const artist of pendingArtists) {
+        const balance = Number(artist.balance) || 0;
+        if (balance > 0 || artist.pendingWithdrawal) {
+          skippedWithFunds += 1;
+        } else {
+          deletableIds.push(artist._id);
+        }
+      }
+
+      let deletedCount = 0;
+      if (deletableIds.length > 0) {
+        const artistArts = await Art.find({ artist: { $in: deletableIds } });
+        const artIds = artistArts.map((a) => a._id);
+
+        await Like.deleteMany({
+          $or: [{ art: { $in: artIds } }, { artist: { $in: deletableIds } }],
+        });
+        await Streams.deleteMany({
+          $or: [{ art: { $in: artIds } }, { artist: { $in: deletableIds } }],
+        });
+        await Art.deleteMany({ artist: { $in: deletableIds } });
+
+        const deleteRes = await Artist.deleteMany({
+          _id: { $in: deletableIds },
+        });
+        deletedCount = deleteRes.deletedCount ?? 0;
+      }
+
+      const pendingHoldingRes = await PendingArtist.deleteMany({});
+
+      return res.status(200).json({
+        success: true,
+        deletedCount,
+        pendingHoldingCleared: pendingHoldingRes.deletedCount ?? 0,
+        skippedWithFunds,
+        message:
+          skippedWithFunds > 0
+            ? `Deleted ${deletedCount} pending artist(s) (${skippedWithFunds} skipped due to active funds).`
+            : `All ${deletedCount} pending artist(s) have been deleted permanently.`,
+      });
+    } catch (error: any) {
+      console.error("Error deleting pending artists:", error);
+      return res.status(500).json({
+        success: false,
+        message: error?.message || "Failed to delete pending artists",
       });
     }
   }

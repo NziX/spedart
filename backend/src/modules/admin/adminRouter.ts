@@ -48,6 +48,11 @@ router.post(
   AdminController.runAiVerification
 );
 router.delete(
+  "/artists/pending",
+  adminAuthValidator,
+  AdminController.deletePendingArtists
+);
+router.delete(
   "/artists/:id",
   adminAuthValidator,
   AdminController.deleteArtist
