@@ -1,14 +1,22 @@
 import useAuth from '@/hooks/useAuth';
 import Link from 'next/link';
-import { FormEvent } from 'react';
+import { FormEvent, useState } from 'react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Loader } from 'lucide-react';
+import { Check, Loader, X } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
+
+const passwordRules = [
+    { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
+    { label: 'At least 1 capital letter (A-Z)', test: (p: string) => /[A-Z]/.test(p) },
+    { label: 'At least 1 digit (0-9)', test: (p: string) => /[0-9]/.test(p) },
+    { label: 'At least 1 symbol (!@#$...)', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+];
 
 export default function Registration() {
     const { signingUp, signup } = useAuth();
+    const [passwordValue, setPasswordValue] = useState('');
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -21,6 +29,16 @@ export default function Registration() {
         const phoneNumber = form.get('phoneNumber') as string;
         const password = form.get("password") as string;
         const website = (form.get('website') as string) || '';
+
+        const failedRule = passwordRules.find((rule) => !rule.test(password));
+        if (failedRule) {
+            notifications.show({
+                title: 'Weak Password',
+                message: `Password requirement not met: ${failedRule.label}`,
+                color: 'red'
+            });
+            return;
+        }
 
         const agreed_to_terms = form.get('agreed_to_terms') as string;
         if (agreed_to_terms !== 'on') {
@@ -102,10 +120,32 @@ export default function Registration() {
                     <Input
                         type='password'
                         name='password'
-                        minLength={4}
+                        minLength={8}
                         required
-                        placeholder='Choose password'
+                        value={passwordValue}
+                        onChange={(e) => setPasswordValue(e.target.value)}
+                        placeholder='Choose a strong password'
                     />
+                    <ul className='grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1 text-xs'>
+                        {passwordRules.map((rule) => {
+                            const passed = rule.test(passwordValue);
+                            return (
+                                <li
+                                    key={rule.label}
+                                    className={`flex items-center gap-1.5 ${
+                                        passed ? 'text-green-600' : 'text-gray-500'
+                                    }`}
+                                >
+                                    {passed ? (
+                                        <Check className='w-3.5 h-3.5 shrink-0' />
+                                    ) : (
+                                        <X className='w-3.5 h-3.5 shrink-0' />
+                                    )}
+                                    <span>{rule.label}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
                 <div className='w-full flex items-center gap-x-2 pb-8'>
                     <Input

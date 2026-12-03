@@ -6,7 +6,7 @@ import { sendSMS } from '../../utils/sms';
 import { validateEmailExistence } from '../../utils/emailValidator';
 import Artist from './artistModel';
 import PendingArtist from './pendingArtistModel';
-import { validateArtist } from './artistValidator';
+import { validateArtist, validateStrongPassword } from './artistValidator';
 import Art from '../art/artModel';
 import { generateToken } from '../../utils/jwt';
 import { getCurrentUser } from '../../utils/currentUser';
@@ -1029,6 +1029,14 @@ export default class ArtistsController {
     try {
       const loggedInUser = await getCurrentUser(req);
       const { password } = req.body;
+      try {
+        validateStrongPassword(password);
+      } catch (validationErr: any) {
+        return res.status(400).json({
+          success: false,
+          message: validationErr.message,
+        });
+      }
       const artist = await Artist.findById(loggedInUser?._id);
       if (!artist) {
         return res.status(404).json({
@@ -1073,6 +1081,14 @@ export default class ArtistsController {
     try {
       const loggedInUser = await getCurrentUser(req);
       const { oldPassword, newPassword } = req.body;
+      try {
+        validateStrongPassword(newPassword);
+      } catch (validationErr: any) {
+        return res.status(400).json({
+          success: false,
+          message: validationErr.message,
+        });
+      }
       const artist = await Artist.findById(loggedInUser?._id);
       if (!artist) {
         return res.status(404).json({

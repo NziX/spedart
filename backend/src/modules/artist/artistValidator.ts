@@ -1,5 +1,20 @@
 import { z } from 'zod';
 
+export const strongPasswordSchema = z
+  .string({ required_error: 'Password is required' })
+  .min(8, 'Password must be at least 8 characters long')
+  .regex(/[A-Z]/, 'Password must contain at least one capital letter')
+  .regex(/[0-9]/, 'Password must contain at least one digit')
+  .regex(/[^A-Za-z0-9]/, 'Password must contain at least one symbol');
+
+export const validateStrongPassword = (password: string) => {
+  const result = strongPasswordSchema.safeParse(password);
+  if (!result.success) {
+    throw new Error(result.error.errors[0].message);
+  }
+  return result.data;
+};
+
 const artistSchema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
@@ -10,7 +25,7 @@ const artistSchema = z.object({
   profilePicture: z.string().optional(),
   isVerified: z.boolean().default(false),
   isBlocked: z.boolean().default(false),
-  password: z.string().min(2),
+  password: strongPasswordSchema,
   socials: z
     .object({
       facebook: z.string().optional(),
