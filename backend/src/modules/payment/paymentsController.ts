@@ -96,10 +96,19 @@ function getPawapayBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+function getPawapayToken(): string {
+  const raw = process.env.PAWAPAY_TOKEN || "";
+  return raw
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+}
+
 function isPawapayConfigured(): boolean {
-  const token = process.env.PAWAPAY_TOKEN;
+  const token = getPawapayToken();
   return Boolean(
-    token && token !== "your_pawapay_token" && token.trim().length > 0
+    token && token !== "your_pawapay_token" && token.length > 0
   );
 }
 
@@ -264,7 +273,7 @@ export default class SupportsController {
         statementDescription: "SpedArt",
       };
 
-      const token = process.env.PAWAPAY_TOKEN?.trim();
+      const token = getPawapayToken();
       const baseUrl = getPawapayBaseUrl();
 
       const payment = await axios.post<IPaymentResponse>(
@@ -315,7 +324,7 @@ export default class SupportsController {
       const providerHttpStatus = e?.response?.status;
       if (providerHttpStatus === 401 || providerHttpStatus === 403) {
         throw createHttpError(
-          "Mobile money gateway authentication failed. Please check PawaPay API configuration.",
+          `Mobile money gateway authentication failed (HTTP ${providerHttpStatus}). Please check PawaPay API configuration.`,
           502
         );
       }
@@ -374,7 +383,7 @@ export default class SupportsController {
         statementDescription: "SpedArt",
       };
 
-      const token = process.env.PAWAPAY_TOKEN?.trim();
+      const token = getPawapayToken();
       const baseUrl = getPawapayBaseUrl();
 
       const payment = await axios.post<IPaymentResponse>(
@@ -425,7 +434,7 @@ export default class SupportsController {
       const providerHttpStatus = e?.response?.status;
       if (providerHttpStatus === 401 || providerHttpStatus === 403) {
         throw createHttpError(
-          "Mobile money gateway authentication failed. Please check PawaPay API configuration.",
+          `Mobile money gateway authentication failed (HTTP ${providerHttpStatus}). Please check PawaPay API configuration.`,
           502
         );
       }
@@ -470,7 +479,7 @@ export default class SupportsController {
     if (isPawapayConfigured()) {
       try {
         const baseUrl = getPawapayBaseUrl();
-        const token = process.env.PAWAPAY_TOKEN?.trim();
+        const token = getPawapayToken();
         const checkRes = await axios.get(
           `${baseUrl}/payouts/${payment.referenceId}`,
           {
@@ -1084,7 +1093,7 @@ export default class SupportsController {
       if (isPawapayConfigured()) {
         try {
           const baseUrl = getPawapayBaseUrl();
-          const token = process.env.PAWAPAY_TOKEN?.trim();
+          const token = getPawapayToken();
           const checkRes = await axios.get(
             `${baseUrl}/deposits/${payment.referenceId}`,
             {
