@@ -11,15 +11,29 @@ import Streams from './playsModel';
 export default class ArtsController {
   public static async createArt(req: Request, res: Response) {
     try {
+      const loggedInArtist = (req as any).artist;
       const art = validateArt(req.body);
-      const artist = await Artist.findById(art.artist);
+      if (
+        loggedInArtist?._id &&
+        art.artist &&
+        art.artist.toString() !== loggedInArtist._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: You can only create songs for your own account',
+        });
+      }
+      const artist = await Artist.findById(loggedInArtist?._id || art.artist);
       if (!artist) {
         return res.status(400).json({
           success: false,
           message: 'Artist not found',
         });
       }
-      const newArt = await Art.create(art);
+      const newArt = await Art.create({
+        ...art,
+        artist: artist._id,
+      });
       return res.status(201).json({
         success: true,
         art: newArt,
@@ -32,7 +46,10 @@ export default class ArtsController {
 
   public static async getAllArts(req: Request, res: Response) {
     try {
-      const arts = await Art.find().populate('artist');
+      const arts = await Art.find().populate(
+        'artist',
+        '-password -nationalId -verificationCode -emailVerification -phoneVerification -paymentInfo'
+      );
       res.status(200).json({
         success: true,
         arts,
@@ -59,7 +76,10 @@ export default class ArtsController {
   public static async getArtById(req: Request, res: Response) {
     try {
       const { artId } = req.params;
-      const art = await Art.findById(artId).populate('artist');
+      const art = await Art.findById(artId).populate(
+        'artist',
+        '-password -nationalId -verificationCode -emailVerification -phoneVerification -paymentInfo'
+      );
       if (!art) {
         return res.status(404).json({
           success: false,
@@ -99,18 +119,31 @@ export default class ArtsController {
 
   public static async updateArt(req: Request, res: Response) {
     try {
-      console.log(req.body);
+      const loggedInArtist = (req as any).artist;
       const { artId } = req.params;
-      const art = validateArt(req.body);
-      const updatedArt = await Art.findByIdAndUpdate(artId, art, {
-        new: true,
-      });
-      if (!updatedArt) {
+      const existingArt = await Art.findById(artId);
+      if (!existingArt) {
         return res.status(404).json({
           success: false,
           message: 'Art not found',
         });
       }
+
+      if (
+        loggedInArtist?._id &&
+        existingArt.artist.toString() !== loggedInArtist._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: You can only update your own songs',
+        });
+      }
+
+      const art = validateArt(req.body);
+      const { artist: _ignoredArtist, ...safeArtFields } = art as any;
+      const updatedArt = await Art.findByIdAndUpdate(artId, safeArtFields, {
+        new: true,
+      });
       res.status(200).json({
         success: true,
         art: updatedArt,
@@ -125,7 +158,10 @@ export default class ArtsController {
     try {
       const preReleases = await Art.find({
         releaseDate: { $gt: new Date() },
-      }).populate('artist');
+      }).populate(
+        'artist',
+        '-password -nationalId -verificationCode -emailVerification -phoneVerification -paymentInfo'
+      );
       res.status(200).json({
         success: true,
         arts: preReleases,

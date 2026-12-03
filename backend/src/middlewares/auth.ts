@@ -3,6 +3,7 @@ import { verifyToken } from '../utils/jwt';
 import TokenService from '../modules/token/tokenService';
 import { requireApprovedArtist } from './requireApprovedArtist';
 import Payment from '../modules/payment/paymentModel';
+import Admin from '../modules/admin/adminModel';
 
 const artistAuthValidator = requireApprovedArtist;
 
@@ -114,7 +115,7 @@ const trackAuthValidator = async (
   next();
 };
 
-const adminAuthValidator = (
+const adminAuthValidator = async (
   req: Request,
   res: Response,
   next: NextFunction
@@ -128,15 +129,22 @@ const adminAuthValidator = (
   const token = authHeader.split(' ')[1];
 
   try {
-    const payload = verifyToken(token);
+    const payload = verifyToken(token) as any;
 
-    if (!payload) {
+    if (!payload || !payload._id) {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
     if (payload.role !== 'admin') {
       return res.status(403).json({ message: 'Forbidden' });
     }
+
+    const admin = await Admin.findById(payload._id).select('-password');
+    if (!admin || admin.role !== 'admin') {
+      return res.status(401).json({ message: 'Unauthorized: admin account invalid' });
+    }
+
+    (req as any).admin = admin;
   } catch (error) {
     return res.status(401).json({ message: 'Unauthorized' });
   }

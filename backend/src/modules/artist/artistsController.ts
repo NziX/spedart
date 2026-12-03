@@ -893,12 +893,23 @@ export default class ArtistsController {
       const loggedInUser = await getCurrentUser(req);
 
       const artist = validateArtist(req.body);
+      const safeUpdates: Record<string, any> = {
+        firstName: artist.firstName,
+        lastName: artist.lastName,
+        stageName: artist.stageName,
+      };
+      if (artist.bio !== undefined) safeUpdates.bio = artist.bio;
+      if (artist.profilePicture !== undefined)
+        safeUpdates.profilePicture = artist.profilePicture;
+      if (artist.socials !== undefined) safeUpdates.socials = artist.socials;
+      if (artist.paymentInfo !== undefined)
+        safeUpdates.paymentInfo = artist.paymentInfo;
 
       const updatedArtist = await Artist.findByIdAndUpdate(
         loggedInUser?._id,
-        artist,
+        safeUpdates,
         { new: true }
-      );
+      ).select('-password -verificationCode -emailVerification -phoneVerification');
       if (!updatedArtist) {
         return res.status(404).json({
           success: false,
@@ -951,13 +962,17 @@ export default class ArtistsController {
         return res.status(500).json({
           success: false,
           message: 'Failed to send verification code',
-          artist,
         });
       }
       res.status(200).json({
         success: true,
         message: 'Verification code sent',
-        artist,
+        artist: {
+          _id: artist._id,
+          email: artist.email,
+          stageName: artist.stageName,
+          firstName: artist.firstName,
+        },
       });
     } catch (error) {
       console.log(error);
@@ -996,7 +1011,11 @@ export default class ArtistsController {
       res.status(200).json({
         success: true,
         message: 'Code verified',
-        artist,
+        artist: {
+          _id: artist._id,
+          email: artist.email,
+          stageName: artist.stageName,
+        },
       });
     } catch (error) {
       console.log(error);
@@ -1034,7 +1053,9 @@ export default class ArtistsController {
   public static async getCurrentArtist(req: Request, res: Response) {
     try {
       const currentArtist = await getCurrentUser(req);
-      const artist = await Artist.findById(currentArtist?._id);
+      const artist = await Artist.findById(currentArtist?._id).select(
+        '-password -verificationCode -emailVerification -phoneVerification'
+      );
       if (!artist) {
         return res.status(404).json({
           success: false,

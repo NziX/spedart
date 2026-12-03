@@ -66,7 +66,7 @@ export default class AdminController {
 
   static async updateAdmin(req: Request, res: Response) {
     try {
-      const adminId = req.params.id;
+      const adminId = req.params.id || (req as any).admin?._id;
       const admin = await Admin.findById(adminId);
       if (!admin) {
         return res.status(404).json({
@@ -74,9 +74,17 @@ export default class AdminController {
           message: "Admin not found",
         });
       }
+      const safeUpdates: Record<string, any> = {};
+      if (typeof req.body?.username === "string")
+        safeUpdates.username = req.body.username.trim();
+      if (typeof req.body?.email === "string")
+        safeUpdates.email = req.body.email.trim().toLowerCase();
+      if (typeof req.body?.phoneNumber === "string")
+        safeUpdates.phoneNumber = req.body.phoneNumber.trim();
+
       const updatedAdmin = await Admin.findByIdAndUpdate(
         adminId,
-        { ...req.body },
+        safeUpdates,
         { new: true }
       ).select("-password");
       return res.status(200).json({
