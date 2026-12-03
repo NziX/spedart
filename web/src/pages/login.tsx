@@ -6,13 +6,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
 import { generatePageTitle } from "@/lib/utils"
-import { Loader } from "lucide-react"
+import { Eye, EyeOff, Loader } from "lucide-react"
 import Head from "next/head"
-import { FormEvent } from "react"
+import { FormEvent, useState } from "react"
 import Logo from "@/components/Logo"
 
 export default function Login() {
     const { login, loggingIn } = useAuth();
+    const [showPassword, setShowPassword] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -63,9 +64,23 @@ export default function Login() {
                                         Forgot your password?
                                     </Link>
                                 </div>
-                                <Input
-                                    name="password"
-                                    id="password" type="password" required />
+                                <div className="relative">
+                                    <Input
+                                        name="password"
+                                        id="password"
+                                        type={showPassword ? "text" : "password"}
+                                        required
+                                        className="pr-10"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword((prev) => !prev)}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                                    >
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
                             </div>
                             <Button
                                 disabled={loggingIn}

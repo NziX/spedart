@@ -4,7 +4,7 @@ import { FormEvent, useState } from 'react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Check, Loader, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader, X } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
 
 const passwordRules = [
@@ -17,6 +17,7 @@ const passwordRules = [
 export default function Registration() {
     const { signingUp, signup } = useAuth();
     const [passwordValue, setPasswordValue] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -117,15 +118,26 @@ export default function Registration() {
                 </div>
                 <div className='grid gap-2 w-full'>
                     <Label htmlFor='password'>Password</Label>
-                    <Input
-                        type='password'
-                        name='password'
-                        minLength={8}
-                        required
-                        value={passwordValue}
-                        onChange={(e) => setPasswordValue(e.target.value)}
-                        placeholder='Choose a strong password'
-                    />
+                    <div className='relative'>
+                        <Input
+                            type={showPassword ? 'text' : 'password'}
+                            name='password'
+                            minLength={8}
+                            required
+                            value={passwordValue}
+                            onChange={(e) => setPasswordValue(e.target.value)}
+                            placeholder='Choose a strong password'
+                            className='pr-10'
+                        />
+                        <button
+                            type='button'
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className='absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700'
+                        >
+                            {showPassword ? <EyeOff className='w-4 h-4' /> : <Eye className='w-4 h-4' />}
+                        </button>
+                    </div>
                     <ul className='grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1 text-xs'>
                         {passwordRules.map((rule) => {
                             const passed = rule.test(passwordValue);
