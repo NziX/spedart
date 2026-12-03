@@ -5,12 +5,12 @@ import {
   artistAuthValidator,
   requireApprovedArtist,
 } from '../../middlewares/auth';
-import { signupRateLimiter } from '../../middlewares/rateLimit';
+import { signupRateLimiter, authRateLimiter } from '../../middlewares/rateLimit';
 
 const router = Router();
 
 router.post('/signup', signupRateLimiter, ArtistsController.createArtist);
-router.post('/login', ArtistsController.loginArtist);
+router.post('/login', authRateLimiter, ArtistsController.loginArtist);
 router.get('/', ArtistsController.getArtists);
 router.get('/all-ids', ArtistsController.getAllArtistIds);
 router.get(
@@ -21,10 +21,11 @@ router.get(
 router.get('/me', requireApprovedArtist, ArtistsController.getCurrentArtist);
 router.get('/:artistId', ArtistsController.getArtist);
 router.put('/', requireApprovedArtist, ArtistsController.updateArtist);
-router.post('/send-verification-code', ArtistsController.sendVerificationCode);
-router.post('/verify-code', requireApprovedArtist, ArtistsController.verifyCode);
+router.post('/send-verification-code', authRateLimiter, ArtistsController.sendVerificationCode);
+router.post('/verify-code', authRateLimiter, requireApprovedArtist, ArtistsController.verifyCode);
 router.post(
   '/reset-password',
+  authRateLimiter,
   requireApprovedArtist,
   ArtistsController.resetPassword
 );
@@ -35,7 +36,7 @@ router.put(
 );
 
 // Email and Phone verification routes
-router.post('/verify-email', ArtistsController.verifyEmail);
+router.post('/verify-email', authRateLimiter, ArtistsController.verifyEmail);
 router.post('/verify-phone', ArtistsController.verifyPhone);
 router.post('/resend-email-code', signupRateLimiter, ArtistsController.resendEmailCode);
 router.post('/resend-phone-code', ArtistsController.resendPhoneCode);

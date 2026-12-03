@@ -11,8 +11,8 @@ export const generateTrackToken = ({
   return jwt.sign({ payload }, process.env.SECRET as string, signOptions);
 };
 
-export const generateToken = (payload) => {
-  return jwt.sign(payload, process.env.SECRET as string);
+export const generateToken = (payload: any, expiresIn: string = '7d') => {
+  return jwt.sign(payload, process.env.SECRET as string, { expiresIn });
 };
 
 export const verifyToken = (token: string) => {

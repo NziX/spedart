@@ -39,7 +39,7 @@ export default class AdminController {
       res.status(201).json({
         success: true,
         message: "Admin created successfully",
-        admin: newAdmin,
+        admin: payload,
         token,
       });
     } catch (error) {
@@ -50,7 +50,7 @@ export default class AdminController {
 
   public static async getAdmins(req: Request, res: Response) {
     try {
-      const admins = await Admin.find();
+      const admins = await Admin.find().select("-password");
       return res.status(200).json({
         success: true,
         admins,
@@ -78,7 +78,7 @@ export default class AdminController {
         adminId,
         { ...req.body },
         { new: true }
-      );
+      ).select("-password");
       return res.status(200).json({
         success: true,
         message: "Admin updated successfully",

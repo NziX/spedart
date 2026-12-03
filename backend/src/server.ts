@@ -12,10 +12,29 @@ import supportsRouter from './modules/payment/paymentsRouter';
 import contactMessagesRouter from './modules/contactMessages/contactMessagesRouter';
 import customerRouter from './modules/customer/customerRouter';
 import Artist from './modules/artist/artistModel';
+import { noSqlSanitizer, securityHeaders } from './middlewares/security';
 const PORT = process.env.PORT || 8000;
 
 const app = express();
-app.use(cors());
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(securityHeaders);
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'DELETE'],
+    allowedHeaders: [
+      'Origin',
+      'Accept',
+      'X-Requested-With',
+      'Content-Type',
+      'Authorization',
+      'Access-Control-Request-Method',
+      'Access-Control-Request-Headers',
+    ],
+  })
+);
 dbConnection()
   .then(() => {
     console.log('Database connected');
@@ -69,23 +88,9 @@ dbConnection()
     console.log(err);
   });
 
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '5mb' }));
 app.use(cookieParser());
-
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader(
-    'Access-Control-Allow-Methods',
-    'GET,HEAD,OPTIONS,POST,PUT,DELETE'
-  );
-  res.setHeader(
-    'Access-Contxprol-Allow-Headers',
-    'Access-Control-Allow-Headers, Origin,Accept, X-Requested-With, Content-Type, Access-Control-Request-Method, Access-Control-Request-Headers, Authorization'
-  );
-  next();
-});
+app.use(noSqlSanitizer);
 
 app.use((req, res, next) => {
   console.log(req.originalUrl, '\t', req.method, '\t', req.url);

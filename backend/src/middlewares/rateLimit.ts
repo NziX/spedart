@@ -71,3 +71,19 @@ export const signupRateLimiter = createRateLimiter({
   message:
     'Too many registration attempts from this IP. Please wait 15 minutes and try again.',
 });
+
+export const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // max 10 login / OTP attempts per IP per 15 minutes
+  keyPrefix: 'auth_attempt',
+  message:
+    'Too many authentication attempts. Please wait 15 minutes and try again.',
+});
+
+export const paymentRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 25, // max 25 payment/withdrawal requests per IP per 15 minutes
+  keyPrefix: 'payment_attempt',
+  message:
+    'Too many payment requests. Please wait a few minutes before trying again.',
+});

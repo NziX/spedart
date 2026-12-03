@@ -1,6 +1,7 @@
 import { Router } from "express";
 import AdminController from "./adminController";
 import { adminAuthValidator } from "../../middlewares/auth";
+import { authRateLimiter } from "../../middlewares/rateLimit";
 
 const router = Router();
 
@@ -11,8 +12,8 @@ router.delete(
   adminAuthValidator,
   AdminController.deleteAdmin
 );
-router.post("/login", AdminController.loginAdmin);
-router.post("/signup", AdminController.createAdmin);
+router.post("/login", authRateLimiter, AdminController.loginAdmin);
+router.post("/signup", adminAuthValidator, AdminController.createAdmin);
 router.get("/me", adminAuthValidator, AdminController.currentLoggedInAdmin);
 router.put(
   "/block-artist/:id",

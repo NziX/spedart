@@ -790,10 +790,16 @@ export default class ArtistsController {
 
       const token = generateToken(payload);
 
+      const safeArtist = artist.toObject ? artist.toObject() : { ...artist };
+      delete (safeArtist as any).password;
+      delete (safeArtist as any).verificationCode;
+      delete (safeArtist as any).emailVerification;
+      delete (safeArtist as any).phoneVerification;
+
       res.status(200).json({
         success: true,
         message: 'Login successfull',
-        artist,
+        artist: safeArtist,
         token,
       });
     } catch (error) {
@@ -828,7 +834,11 @@ export default class ArtistsController {
       const artists = await Artist.find({
         $or: [{ status: 'approved' }, { status: { $exists: false } }],
         isBlocked: false,
-      }).lean();
+      })
+        .select(
+          '-password -nationalId -verificationCode -emailVerification -phoneVerification -paymentInfo'
+        )
+        .lean();
 
       const artistsWithArtCount = await Promise.all(
         artists.map(async (artist) => {
@@ -854,7 +864,9 @@ export default class ArtistsController {
   public static async getArtist(req: Request, res: Response) {
     try {
       const { artistId } = req.params;
-      const artist = await Artist.findById(artistId);
+      const artist = await Artist.findById(artistId).select(
+        '-password -nationalId -verificationCode -emailVerification -phoneVerification -paymentInfo'
+      );
       const arts = await Art.find({ artist: artistId });
 
       if (!artist) {

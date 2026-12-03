@@ -4,9 +4,10 @@ import {
   adminAuthValidator,
   artistAuthValidator,
 } from '../../middlewares/auth';
+import { paymentRateLimiter } from '../../middlewares/rateLimit';
 
 const router = Router();
-router.post('/', SupportsController.createPayment);
+router.post('/', paymentRateLimiter, SupportsController.createPayment);
 router.get('/', adminAuthValidator, SupportsController.getPayments);
 router.get(
   '/total-interest',
@@ -52,11 +53,13 @@ router.get(
 router.post('/webhook', SupportsController.paymentWebhook);
 router.post(
   '/withdraw',
+  paymentRateLimiter,
   artistAuthValidator,
   SupportsController.withdrawPayments
 );
 router.post(
   '/admin-withdraw',
+  paymentRateLimiter,
   adminAuthValidator,
   SupportsController.withdrawAdminIncome
 );
