@@ -5,9 +5,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
 import { generatePageTitle } from "@/lib/utils"
-import { Loader } from "lucide-react"
+import { Check, Eye, EyeOff, Loader, X } from "lucide-react"
 import Head from "next/head"
-import { FormEvent } from "react"
+import { FormEvent, useState } from "react"
 import { useRecoilValue } from "recoil"
 import { activeResetPasswordStepState } from "@/atoms"
 import { notifications } from "@mantine/notifications"
@@ -136,14 +136,33 @@ const VerifyCode = () => {
     )
 }
 
+const passwordRules = [
+    { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
+    { label: 'At least 1 capital letter (A-Z)', test: (p: string) => /[A-Z]/.test(p) },
+    { label: 'At least 1 digit (0-9)', test: (p: string) => /[0-9]/.test(p) },
+    { label: 'At least 1 symbol (!@#$...)', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+];
+
 const SetNewPassword = () => {
     const { setNewPassword, settingNewPassword } = useAuth();
+    const [passwordValue, setPasswordValue] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [showRepeatPassword, setShowRepeatPassword] = useState(false);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
         const password = form.get("password") as string;
         const repeatPassword = form.get("repeat_password") as string;
+        const failedRule = passwordRules.find((rule) => !rule.test(password));
+        if (failedRule) {
+            notifications.show({
+                title: 'Weak Password',
+                message: `Password requirement not met: ${failedRule.label}`,
+                color: 'red'
+            });
+            return;
+        }
         if (password !== repeatPassword) {
             notifications.show({
                 message: 'Passwords do not match',
@@ -167,25 +186,69 @@ const SetNewPassword = () => {
                 className="grid gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="password">Password</Label>
-                    <Input
-                        id="password"
-                        type="password"
-                        name="password"
-                        placeholder="********"
-                        required
-                        minLength={4}
-                    />
+                    <div className="relative">
+                        <Input
+                            id="password"
+                            type={showPassword ? "text" : "password"}
+                            name="password"
+                            placeholder="********"
+                            required
+                            minLength={8}
+                            value={passwordValue}
+                            onChange={(e) => setPasswordValue(e.target.value)}
+                            className="pr-10"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                        >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                    </div>
+                    <ul className="grid grid-cols-1 gap-1 pt-1 text-xs">
+                        {passwordRules.map((rule) => {
+                            const passed = rule.test(passwordValue);
+                            return (
+                                <li
+                                    key={rule.label}
+                                    className={`flex items-center gap-1.5 ${
+                                        passed ? "text-green-600" : "text-gray-500"
+                                    }`}
+                                >
+                                    {passed ? (
+                                        <Check className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                        <X className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                    <span>{rule.label}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor="password">Repeat Password</Label>
-                    <Input
-                        id="repeatPassword"
-                        type="password"
-                        name="repeat_password"
-                        placeholder="********"
-                        required
-                        minLength={4}
-                    />
+                    <Label htmlFor="repeatPassword">Repeat Password</Label>
+                    <div className="relative">
+                        <Input
+                            id="repeatPassword"
+                            type={showRepeatPassword ? "text" : "password"}
+                            name="repeat_password"
+                            placeholder="********"
+                            required
+                            minLength={8}
+                            className="pr-10"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => setShowRepeatPassword((prev) => !prev)}
+                            aria-label={showRepeatPassword ? "Hide password" : "Show password"}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                        >
+                            {showRepeatPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                    </div>
                 </div>
 
                 <Button
