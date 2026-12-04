@@ -58,6 +58,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const [verificationData, setVerificationData] =
 		useRecoilState(verificationState);
 	const [sendingResetCode, setSendingResetCode] = useState(false);
+	const [resetEmail, setResetEmail] = useState("");
+	const [resetToken, setResetToken] = useState("");
 	const [__, setActiveResetPasswordStep] = useRecoilState(
 		activeResetPasswordStepState
 	);
@@ -266,32 +268,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 	const sendResetCode = async (email: string) => {
 		setSendingResetCode(true);
+		const normalizedEmail = email.trim().toLowerCase();
 		try {
 			const { data } = await axios.post(
 				"/artists/send-verification-code",
-				{ email }
+				{ email: normalizedEmail }
 			);
 			notifications.show({
 				message: "Reset code sent successfully",
 				color: "teal",
 			});
+			setResetEmail(normalizedEmail);
 			setArtist(data.artist);
 
 			setActiveResetPasswordStep("code");
 		} catch (error: any) {
 			console.log(error);
-			if (error?.response?.status === 404) {
-				notifications.show({
-					message:
-						error?.response?.data?.message ?? "An error occurred",
-					color: "red",
-				});
-			} else {
-				notifications.show({
-					message: "An error occurred",
-					color: "red",
-				});
-			}
+			notifications.show({
+				message:
+					error?.response?.data?.message ?? "An error occurred",
+				color: "red",
+			});
 		} finally {
 			setSendingResetCode(false);
 		}
@@ -317,30 +314,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const verifyCode = async (code: string) => {
 		setVerifyingCode(true);
 		try {
-			const { data } = await axios.post(
-				`/artists/verify-code`,
-				{ code }
-			);
+			const { data } = await axios.post(`/artists/verify-code`, {
+				email: artist?.email || resetEmail,
+				code: code.trim(),
+			});
 			notifications.show({
 				message: "Code verified successfully",
 				color: "teal",
 			});
+			if (data?.resetToken) {
+				setResetToken(data.resetToken);
+			}
 			setArtist(data.artist);
 			setActiveResetPasswordStep("password");
 		} catch (error: any) {
 			console.log(error);
-			if (error?.response?.status === 400) {
-				notifications.show({
-					message:
-						error?.response?.data?.message ?? "An error occurred",
-					color: "red",
-				});
-			} else {
-				notifications.show({
-					message: "An error occurred",
-					color: "red",
-				});
-			}
+			notifications.show({
+				message:
+					error?.response?.data?.message ?? "An error occurred",
+				color: "red",
+			});
 		} finally {
 			setVerifyingCode(false);
 		}
@@ -349,30 +342,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const setNewPassword = async (password: string) => {
 		setSettingNewPassword(true);
 		try {
-			const { data } = await axios.post(
-				`/artists/reset-password`,
-				{ password }
-			);
+			const { data } = await axios.post(`/artists/reset-password`, {
+				password,
+				resetToken,
+			});
 			notifications.show({
 				message: "Password reset successfully",
 				color: "teal",
 			});
-			setArtist(data.artist);
+			setResetToken("");
+			setResetEmail("");
+			setActiveResetPasswordStep("email");
+			setArtist(data.artist ?? null);
 			router.push("/login");
 		} catch (error: any) {
 			console.log(error);
-			if (error?.response?.status === 400) {
-				notifications.show({
-					message:
-						error?.response?.data?.message ?? "An error occurred",
-					color: "red",
-				});
-			} else {
-				notifications.show({
-					message: "An error occurred",
-					color: "red",
-				});
-			}
+			notifications.show({
+				message:
+					error?.response?.data?.message ?? "An error occurred",
+				color: "red",
+			});
 		} finally {
 			setSettingNewPassword(false);
 		}

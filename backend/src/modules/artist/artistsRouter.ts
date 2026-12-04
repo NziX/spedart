@@ -22,13 +22,8 @@ router.get('/me', requireApprovedArtist, ArtistsController.getCurrentArtist);
 router.get('/:artistId', ArtistsController.getArtist);
 router.put('/', requireApprovedArtist, ArtistsController.updateArtist);
 router.post('/send-verification-code', authRateLimiter, ArtistsController.sendVerificationCode);
-router.post('/verify-code', authRateLimiter, requireApprovedArtist, ArtistsController.verifyCode);
-router.post(
-  '/reset-password',
-  authRateLimiter,
-  requireApprovedArtist,
-  ArtistsController.resetPassword
-);
+router.post('/verify-code', authRateLimiter, ArtistsController.verifyCode);
+router.post('/reset-password', authRateLimiter, ArtistsController.resetPassword);
 router.put(
   '/change-password',
   requireApprovedArtist,

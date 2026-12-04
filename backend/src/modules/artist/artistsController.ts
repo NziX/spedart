@@ -8,7 +8,7 @@ import Artist from './artistModel';
 import PendingArtist from './pendingArtistModel';
 import { validateArtist, validateStrongPassword } from './artistValidator';
 import Art from '../art/artModel';
-import { generateToken } from '../../utils/jwt';
+import { generateToken, verifyToken } from '../../utils/jwt';
 import { getCurrentUser } from '../../utils/currentUser';
 import { AiVerificationService } from '../../services/aiVerificationService';
 
@@ -930,8 +930,17 @@ export default class ArtistsController {
 
   public static async sendVerificationCode(req: Request, res: Response) {
     try {
-      const { email } = req.body;
-      const artist = await Artist.findOne({ email });
+      const normalizedEmail =
+        typeof req.body?.email === 'string'
+          ? req.body.email.trim().toLowerCase()
+          : '';
+      if (!normalizedEmail) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email is required',
+        });
+      }
+      const artist = await Artist.findOne({ email: normalizedEmail });
       if (!artist) {
         return res.status(404).json({
           success: false,
@@ -945,7 +954,7 @@ export default class ArtistsController {
       };
       await artist.save();
       const response = await sendEmail({
-        to: email,
+        to: normalizedEmail,
         subject: 'Reset Your Password - SpedArt',
         body: `
           <p>Hello,</p>
@@ -984,33 +993,64 @@ export default class ArtistsController {
 
   public static async verifyCode(req: Request, res: Response) {
     try {
-      const loggedInUser = await getCurrentUser(req);
-      const { code } = req.body;
-      const artist = await Artist.findById(loggedInUser?._id);
+      const { email, code } = req.body;
+      if (!code) {
+        return res.status(400).json({
+          success: false,
+          message: 'Verification code is required',
+        });
+      }
+
+      let artist: any = null;
+      if (typeof email === 'string' && email.trim().length > 0) {
+        artist = await Artist.findOne({ email: email.trim().toLowerCase() });
+      } else {
+        const loggedInUser = await getCurrentUser(req);
+        if (loggedInUser?._id) {
+          artist = await Artist.findById(loggedInUser._id);
+        }
+      }
+
       if (!artist) {
         return res.status(404).json({
           success: false,
           message: 'Artist not found',
         });
       }
-      if (artist.verificationCode?.code?.toString() !== code.toString()) {
+      if (
+        !artist.verificationCode?.code ||
+        artist.verificationCode.code.toString() !== code.toString().trim()
+      ) {
         return res.status(400).json({
           success: false,
           message: 'Invalid code',
         });
       }
-      // @ts-ignore
-      if (artist.verificationCode.expiresAt < new Date()) {
+      if (
+        artist.verificationCode.expiresAt &&
+        artist.verificationCode.expiresAt < new Date()
+      ) {
         return res.status(400).json({
           success: false,
-          message: 'Code expired',
+          message: 'Code expired. Please request a new reset code.',
         });
       }
       artist.verificationCode = undefined;
       await artist.save();
+
+      const resetToken = generateToken(
+        {
+          _id: artist._id,
+          email: artist.email,
+          purpose: 'password_reset',
+        },
+        '15m'
+      );
+
       res.status(200).json({
         success: true,
         message: 'Code verified',
+        resetToken,
         artist: {
           _id: artist._id,
           email: artist.email,
@@ -1027,8 +1067,7 @@ export default class ArtistsController {
 
   public static async resetPassword(req: Request, res: Response) {
     try {
-      const loggedInUser = await getCurrentUser(req);
-      const { password } = req.body;
+      const { password, resetToken } = req.body;
       try {
         validateStrongPassword(password);
       } catch (validationErr: any) {
@@ -1037,7 +1076,37 @@ export default class ArtistsController {
           message: validationErr.message,
         });
       }
-      const artist = await Artist.findById(loggedInUser?._id);
+
+      let artistId: string | undefined;
+      if (typeof resetToken === 'string' && resetToken.trim().length > 0) {
+        try {
+          const decoded = verifyToken(resetToken.trim()) as any;
+          if (!decoded || decoded.purpose !== 'password_reset' || !decoded._id) {
+            return res.status(401).json({
+              success: false,
+              message: 'Invalid or expired reset session. Please verify your code again.',
+            });
+          }
+          artistId = decoded._id;
+        } catch {
+          return res.status(401).json({
+            success: false,
+            message: 'Reset session expired. Please request a new verification code.',
+          });
+        }
+      } else {
+        const loggedInUser = await getCurrentUser(req);
+        artistId = loggedInUser?._id?.toString();
+      }
+
+      if (!artistId) {
+        return res.status(401).json({
+          success: false,
+          message: 'Unauthorized reset request. Please verify your code first.',
+        });
+      }
+
+      const artist = await Artist.findById(artistId);
       if (!artist) {
         return res.status(404).json({
           success: false,
