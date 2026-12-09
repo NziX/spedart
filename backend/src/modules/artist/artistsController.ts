@@ -33,16 +33,18 @@ export default class ArtistsController {
       const artist = validateArtist(req.body);
       const normalizedEmail = artist.email.trim().toLowerCase();
 
-      const existingEmail = await Artist.findOne({ email: normalizedEmail });
+      const [existingEmail, existingPhoneNumber, domainCheck] = await Promise.all([
+        Artist.findOne({ email: normalizedEmail }).select('_id').lean(),
+        Artist.findOne({ phoneNumber: artist.phoneNumber }).select('_id').lean(),
+        validateEmailExistence(normalizedEmail),
+      ]);
+
       if (existingEmail) {
         return res.status(400).json({
           success: false,
           message: 'Email already exists',
         });
       }
-      const existingPhoneNumber = await Artist.findOne({
-        phoneNumber: artist.phoneNumber,
-      });
       if (existingPhoneNumber) {
         return res.status(400).json({
           success: false,
@@ -50,8 +52,6 @@ export default class ArtistsController {
         });
       }
 
-      // Check whether the email domain actually exists and accepts mail
-      const domainCheck = await validateEmailExistence(normalizedEmail);
       if (!domainCheck.valid) {
         return res.status(400).json({
           success: false,
@@ -64,21 +64,24 @@ export default class ArtistsController {
       const emailCode = generateVerificationCode();
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
 
-      // Dispatch the verification email before saving anything
-      const emailResult = await sendEmail({
-        to: normalizedEmail,
-        subject: 'Verify Your Email Address - SpedArt',
-        body: `
-          <p>Welcome to <strong>SpedArt</strong>, ${artist.stageName || artist.firstName}!</p>
-          <p>Thank you for signing up as an artist. Please enter the verification code below to verify your email address:</p>
-          <div style="text-align: center; margin: 24px 0;">
-            <span style="display: inline-block; padding: 12px 28px; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #4F46E5; background-color: #EEF2FF; border-radius: 8px; border: 1px dashed #6366F1;">
-              ${emailCode}
-            </span>
-          </div>
-          <p style="color: #6B7280; font-size: 14px;">This code will expire in 15 minutes. Please do not share this code with anyone.</p>
-        `,
-      });
+      // Dispatch verification email and hash password in parallel
+      const [emailResult, hashedPassword] = await Promise.all([
+        sendEmail({
+          to: normalizedEmail,
+          subject: 'Verify Your Email Address - SpedArt',
+          body: `
+            <p>Welcome to <strong>SpedArt</strong>, ${artist.stageName || artist.firstName}!</p>
+            <p>Thank you for signing up as an artist. Please enter the verification code below to verify your email address:</p>
+            <div style="text-align: center; margin: 24px 0;">
+              <span style="display: inline-block; padding: 12px 28px; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #4F46E5; background-color: #EEF2FF; border-radius: 8px; border: 1px dashed #6366F1;">
+                ${emailCode}
+              </span>
+            </div>
+            <p style="color: #6B7280; font-size: 14px;">This code will expire in 15 minutes. Please do not share this code with anyone.</p>
+          `,
+        }),
+        hashPassword(artist.password),
+      ]);
 
       if (!emailResult.sent) {
         console.error('[createArtist] Email send failed:', emailResult.error);
@@ -90,7 +93,6 @@ export default class ArtistsController {
       }
 
       // Hold signup in PendingArtist until email verification succeeds (never pollute Artist table)
-      const hashedPassword = await hashPassword(artist.password);
       await PendingArtist.findOneAndUpdate(
         { email: normalizedEmail },
         {
@@ -727,7 +729,9 @@ export default class ArtistsController {
   public static async loginArtist(req: Request, res: Response) {
     try {
       const { email, password } = req.body;
-      const artist = await Artist.findOne({ email: email });
+      const normalizedEmail =
+        typeof email === 'string' ? email.trim().toLowerCase() : '';
+      const artist = await Artist.findOne({ email: normalizedEmail });
       if (!artist) {
         return res.status(400).json({
           success: false,
@@ -792,6 +796,7 @@ export default class ArtistsController {
 
       const safeArtist = artist.toObject ? artist.toObject() : { ...artist };
       delete (safeArtist as any).password;
+      delete (safeArtist as any).nationalId;
       delete (safeArtist as any).verificationCode;
       delete (safeArtist as any).emailVerification;
       delete (safeArtist as any).phoneVerification;

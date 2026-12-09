@@ -5,15 +5,21 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
+import axios from "@/lib/axios.config"
 import { generatePageTitle } from "@/lib/utils"
 import { Eye, EyeOff, Loader } from "lucide-react"
 import Head from "next/head"
-import { FormEvent, useState } from "react"
+import { FormEvent, useEffect, useState } from "react"
 import Logo from "@/components/Logo"
 
 export default function Login() {
     const { login, loggingIn } = useAuth();
     const [showPassword, setShowPassword] = useState(false);
+
+    // Wake up Render backend in the background while user fills in credentials
+    useEffect(() => {
+        axios.get("/").catch(() => {});
+    }, []);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();

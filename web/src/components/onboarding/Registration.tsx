@@ -1,6 +1,7 @@
 import useAuth from '@/hooks/useAuth';
+import axios from '@/lib/axios.config';
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -18,6 +19,11 @@ export default function Registration() {
     const { signingUp, signup } = useAuth();
     const [passwordValue, setPasswordValue] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+
+    // Wake up Render backend in the background while user fills out signup form
+    useEffect(() => {
+        axios.get('/').catch(() => {});
+    }, []);
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
