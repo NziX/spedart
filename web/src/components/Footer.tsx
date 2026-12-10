@@ -25,7 +25,11 @@ export default function Footer() {
 						<Link href={"https://x.com"}>
 							<FaXTwitter className="hover:text-primary text-2xl  " />
 						</Link>
-						<Link href={"https://instagram.com"}>
+						<Link
+							href={"https://www.instagram.com/_spedart?cnvx=cWwzaDU1dHkwZG5m"}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
 							<FaInstagram className="hover:text-primary text-2xl " />
 						</Link>
 						<Link href={"https://facebook.com"}>
