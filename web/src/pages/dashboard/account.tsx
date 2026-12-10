@@ -16,17 +16,31 @@ export default function AccountSettings() {
 			</Head>
 			<DashboardLayout>
 				<Tabs defaultValue="personalInfo" className="w-full p-4 md:p-6">
-					<TabsList className="grid grid-cols-4 w-full">
-						<TabsTrigger value="personalInfo">
+					<TabsList className="grid grid-cols-2 sm:grid-cols-4 w-full h-auto gap-1 p-1">
+						<TabsTrigger
+							value="personalInfo"
+							className="whitespace-normal text-center text-xs sm:text-sm py-2"
+						>
 							Personal Information
 						</TabsTrigger>
-						<TabsTrigger value="socialMedia">
+						<TabsTrigger
+							value="socialMedia"
+							className="whitespace-normal text-center text-xs sm:text-sm py-2"
+						>
 							Social Media
 						</TabsTrigger>
-						<TabsTrigger value="payment">
+						<TabsTrigger
+							value="payment"
+							className="whitespace-normal text-center text-xs sm:text-sm py-2"
+						>
 							Payment Information
 						</TabsTrigger>
-						<TabsTrigger value="security">Security</TabsTrigger>
+						<TabsTrigger
+							value="security"
+							className="whitespace-normal text-center text-xs sm:text-sm py-2"
+						>
+							Security
+						</TabsTrigger>
 					</TabsList>
 					<Card className="w-full py-4 min-h-[40rem] mt-6 px-4">
 						<PersonalInformation />
