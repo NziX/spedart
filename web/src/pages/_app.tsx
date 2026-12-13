@@ -12,7 +12,7 @@ import {
   QueryClient
 } from "@tanstack/react-query";
 import Head from "next/head";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { applyTheme } from "@/components/ThemeToggle";
 
 
@@ -24,11 +24,27 @@ const poppins = Poppins({
 const queryClient = new QueryClient();
 
 export default function App({ Component, pageProps }: AppProps) {
+  const [colorScheme, setColorScheme] = useState<"light" | "dark">("light");
+
   useEffect(() => {
     const saved = localStorage.getItem("theme");
-    if (saved === "dark" || saved === "light") {
-      applyTheme(saved);
-    }
+    const initial: "light" | "dark" =
+      saved === "dark" || saved === "light"
+        ? saved
+        : window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+    setColorScheme(initial);
+    applyTheme(initial);
+
+    const handleSync = (e: Event) => {
+      const next = (e as CustomEvent<"light" | "dark">).detail;
+      if (next === "light" || next === "dark") {
+        setColorScheme(next);
+      }
+    };
+    window.addEventListener("spedart-theme-change", handleSync);
+    return () => window.removeEventListener("spedart-theme-change", handleSync);
   }, []);
 
   return (
@@ -37,7 +53,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <link rel="icon" href="/logo.png" />
       </Head>
       <QueryClientProvider client={queryClient}>
-        <MantineProvider>
+        <MantineProvider forceColorScheme={colorScheme}>
           <Notifications />
           <RecoilRoot>
             <AuthProvider>
