@@ -19,6 +19,7 @@ import { Avatar, AvatarImage } from "../ui/avatar";
 import { FaMoneyBill } from "react-icons/fa6";
 import { useRecoilState } from "recoil";
 import { showBalanceState } from "@/atoms";
+import ThemeToggle from "../ThemeToggle";
 
 const links: {
   label: string;
@@ -48,7 +49,7 @@ export default function DashboardNavbar() {
   const [, setShowBalanceModal] = useRecoilState(showBalanceState);
 
   return (
-    <header className="sticky top-0 border-b bg-background px-4 md:px-6 bg-white z-50">
+    <header className="sticky top-0 border-b bg-background px-4 md:px-6 z-50">
       <div className="flex h-16 items-center gap-4 max-w-[90rem] w-full mx-auto">
         <nav className="hidden flex-col gap-6 text-lg font-medium md:flex md:flex-row md:items-center md:gap-5 md:text-sm lg:gap-6">
           <Link
@@ -111,6 +112,7 @@ export default function DashboardNavbar() {
         </Sheet>
         <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
           <div className="ml-auto flex-1 sm:flex-initial" />
+          <ThemeToggle />
           <DropdownMenu>
             <div className="flex items-center space-x-2">
               <Button

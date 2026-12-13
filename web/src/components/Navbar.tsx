@@ -7,6 +7,7 @@ import useAuth from "@/hooks/useAuth";
 import { CustomSheet } from "./home/CustomSheet";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
 export default function Navbar() {
 	const { artist } = useAuth();
@@ -27,30 +28,33 @@ export default function Navbar() {
 					))}
 				</div>
 
-				{artist ? (
-					<Link href={"/dashboard"}>
-						<Button>Dashboard</Button>
-					</Link>
-				) : (
-					<div className="lg:flex items-center gap-x-3 hidden">
-						<Link href={"/artists"}>
-							<Button>Explore All Artists</Button>
-						</Link>
-						<Link href="/onboarding">
-							<Button variant={"outline"}>
-								Join as an artist
-							</Button>
-						</Link>
-					</div>
-				)}
+				<div className="flex items-center gap-x-2">
+					<ThemeToggle />
 
-				<CustomSheet
-					trigger={
-						<Button variant={"ghost"} className="block lg:hidden">
-							<Menu className="h-5 w-5" />
-						</Button>
-					}
-				>
+					{artist ? (
+						<Link href={"/dashboard"} className="hidden lg:block">
+							<Button>Dashboard</Button>
+						</Link>
+					) : (
+						<div className="lg:flex items-center gap-x-3 hidden">
+							<Link href={"/artists"}>
+								<Button>Explore All Artists</Button>
+							</Link>
+							<Link href="/onboarding">
+								<Button variant={"outline"}>
+									Join as an artist
+								</Button>
+							</Link>
+						</div>
+					)}
+
+					<CustomSheet
+						trigger={
+							<Button variant={"ghost"} className="block lg:hidden">
+								<Menu className="h-5 w-5" />
+							</Button>
+						}
+					>
 					<div className="py-4 space-y-4">
 						<div className="flex flex-col gap-x-6">
 							{navLinks?.map(({ Icon, href, label }) => (
@@ -93,6 +97,7 @@ export default function Navbar() {
 						</div>
 					</div>
 				</CustomSheet>
+				</div>
 			</div>
 		</div>
 	);
