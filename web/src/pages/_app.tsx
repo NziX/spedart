@@ -1,16 +1,16 @@
-import "@/styles/globals.css";
-import type { AppProps } from "next/app";
-import { Poppins } from "next/font/google";
-import { RecoilRoot } from "recoil";
-import { MantineProvider } from "@mantine/core";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import "@/styles/globals.css";
+import type { AppProps } from "next/app";
 import { Notifications } from "@mantine/notifications";
 import { AuthProvider } from "@/hooks/useAuth";
 import {
   QueryClientProvider,
   QueryClient
 } from "@tanstack/react-query";
+import { Poppins } from "next/font/google";
+import { RecoilRoot } from "recoil";
+import { MantineProvider } from "@mantine/core";
 import Head from "next/head";
 import { useEffect, useState } from "react";
 import { applyTheme } from "@/components/ThemeToggle";
@@ -57,7 +57,7 @@ export default function App({ Component, pageProps }: AppProps) {
           <Notifications />
           <RecoilRoot>
             <AuthProvider>
-              <div className={poppins.className}>
+              <div className={`${poppins.className} min-h-screen bg-background text-foreground transition-colors duration-200`}>
                 <Component {...pageProps} />
               </div>
             </AuthProvider>

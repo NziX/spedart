@@ -72,6 +72,12 @@
   }
 }
 
+html.dark,
+html.dark body {
+  background-color: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+}
+
 /* Ensure hardcoded light utility classes adapt across the entire website in dark mode */
 .dark .bg-white {
   background-color: hsl(var(--card)) !important;
