@@ -11,6 +11,7 @@ import artsRouter from './modules/art/artsRouter';
 import supportsRouter from './modules/payment/paymentsRouter';
 import contactMessagesRouter from './modules/contactMessages/contactMessagesRouter';
 import customerRouter from './modules/customer/customerRouter';
+import testimonialRouter from './modules/testimonial/testimonialRouter';
 import Artist from './modules/artist/artistModel';
 import { noSqlSanitizer, securityHeaders } from './middlewares/security';
 const PORT = process.env.PORT || 8000;
@@ -104,6 +105,7 @@ app.use('/arts', artsRouter);
 app.use('/supports', supportsRouter);
 app.use('/contact-messages', contactMessagesRouter);
 app.use('/customers', customerRouter);
+app.use('/testimonials', testimonialRouter);
 
 app.get('/', (req, res) => {
   res.json({ message: 'Welcome to the Supported/Spedat APIs' });
