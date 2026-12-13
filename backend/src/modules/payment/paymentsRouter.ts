@@ -83,6 +83,11 @@ router.get(
   adminAuthValidator,
   SupportsController.verifyWithdrawal
 );
+router.delete(
+  '/:id',
+  adminAuthValidator,
+  SupportsController.deletePayment
+);
 
 const supportsRouter = router;
 export default supportsRouter;
