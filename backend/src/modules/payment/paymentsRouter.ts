@@ -68,6 +68,11 @@ router.post(
   adminAuthValidator,
   SupportsController.resetAllPayments
 );
+router.delete(
+  '/admin-cleanup-unreal',
+  adminAuthValidator,
+  SupportsController.cleanupUnrealSupporters
+);
 router.get(
   '/verify-withdrawal/:referenceId',
   artistAuthValidator,

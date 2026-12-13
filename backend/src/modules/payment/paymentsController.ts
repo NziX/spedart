@@ -1216,7 +1216,13 @@ export default class SupportsController {
 
   public static async getPayments(req: Request, res: Response) {
     try {
-      const supports = await Payment.find()
+      // Only show real PAID transactions (and active pending withdrawals); never show unpaid/failed supporter attempts
+      const supports = await Payment.find({
+        $or: [
+          { status: "PAID" },
+          { type: { $in: ["WITHDRAW", "ADMIN_WITHDRAW"] }, status: "PENDING" },
+        ],
+      })
         .populate("artist")
         .populate("admin", "username email")
         .sort({ createdAt: -1 });
@@ -1543,6 +1549,27 @@ export default class SupportsController {
       return res.status(500).json({
         success: false,
         message: "Failed to reset payments",
+      });
+    }
+  }
+
+  public static async cleanupUnrealSupporters(req: Request, res: Response) {
+    try {
+      const deleteResult = await Payment.deleteMany({
+        type: { $in: ["SUPPORT", "PURCHASE"] },
+        status: { $ne: "PAID" },
+      });
+
+      return res.status(200).json({
+        success: true,
+        deletedCount: deleteResult.deletedCount ?? 0,
+        message: `Removed ${deleteResult.deletedCount ?? 0} unreal/unpaid supporter record(s) from the database.`,
+      });
+    } catch (error) {
+      console.error("Error cleaning up unreal supporters:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to clean up unreal supporters",
       });
     }
   }

@@ -61,6 +61,7 @@ const columns: Column<Payment>[] = [
 export default function Payments() {
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const [resetting, setResetting] = useState(false);
+	const [cleaningUnreal, setCleaningUnreal] = useState(false);
 
 	const {
 		data: payments,
@@ -71,6 +72,30 @@ export default function Payments() {
 		const { data } = await axios.get(url);
 		return data?.supports;
 	});
+
+	const handleCleanupUnreal = async () => {
+		setCleaningUnreal(true);
+		try {
+			const res = await axios.delete("/supports/admin-cleanup-unreal");
+			notifications.show({
+				title: "Unreal Supporters Removed",
+				message:
+					res.data?.message ||
+					"Removed all unpaid/unreal supporter records.",
+				color: "green",
+			});
+			mutate();
+		} catch (err: any) {
+			notifications.show({
+				title: "Cleanup Failed",
+				message:
+					err?.response?.data?.message || "Failed to remove unreal supporters.",
+				color: "red",
+			});
+		} finally {
+			setCleaningUnreal(false);
+		}
+	};
 
 	const handleResetAllPayments = async () => {
 		setResetting(true);
@@ -99,7 +124,15 @@ export default function Payments() {
 
 	return (
 		<DashboardLayout>
-			<div className="mb-4 flex justify-end">
+			<div className="mb-4 flex flex-wrap gap-2 justify-end">
+				<Button
+					color="orange"
+					variant="outline"
+					loading={cleaningUnreal}
+					onClick={handleCleanupUnreal}
+				>
+					Remove Unreal Supporters
+				</Button>
 				<Button
 					color="red"
 					variant="filled"
