@@ -40,6 +40,7 @@ interface IAuthContext {
 	updateProfile: (artist: Partial<IArtist>) => void;
 	updatingProfile: boolean;
 	refetchCustomer: () => void;
+	refreshArtist: () => Promise<void>;
 }
 
 const AuthContext = createContext<IAuthContext | null>(null);
@@ -248,12 +249,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 				message: "Your application is complete and has been submitted for administrator review.",
 				color: "teal",
 			});
+			const wasApproved = artist?.status === "approved";
 			if (data?.artist) {
 				setArtist(data.artist);
 				localStorage.setItem(UIDHASH, JSON.stringify(data.artist));
 			}
 			setOnboardingData({});
-			setActiveOnboardingStep("awaiting_approval");
+			if (wasApproved || data?.artist?.status === "approved") {
+				router.push("/dashboard");
+			} else {
+				setActiveOnboardingStep("awaiting_approval");
+			}
 		} catch (error: any) {
 			console.log(error);
 			notifications.show({
@@ -309,6 +315,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 	const refetchCustomer = async () => {
 		verifyCurrentCustomer();
+	};
+
+	const refreshArtist = async () => {
+		const token =
+			typeof window !== "undefined" ? localStorage.getItem("sptToken") : null;
+		if (!token || token === "undefined") return;
+		try {
+			const { data } = await axios.get(`/artists/me`);
+			if (data?.artist) {
+				setArtist(data.artist);
+				localStorage.setItem(UIDHASH, JSON.stringify(data.artist));
+			}
+		} catch (error) {
+			console.log("Failed to refresh artist:", error);
+		}
 	};
 
 	const verifyCode = async (code: string) => {
@@ -452,6 +473,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 				updateProfile,
 				updatingProfile,
 				customer,
+				refreshArtist,
 			}}
 		>
 			{children}

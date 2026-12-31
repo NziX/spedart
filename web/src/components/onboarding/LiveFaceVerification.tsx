@@ -22,10 +22,13 @@ import {
 } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 
+import { useRouter } from "next/router";
+
 export default function LiveFaceVerification() {
   const [, setActiveStep] = useRecoilState(activeOnboardingStepState);
   const [verificationData] = useRecoilState(verificationState);
-  const { artist } = useAuth();
+  const { artist, refreshArtist } = useAuth();
+  const router = useRouter();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -199,12 +202,14 @@ export default function LiveFaceVerification() {
         liveFacePhoto: livePhotoUrl,
       });
 
+      await refreshArtist();
+
       if (data?.autoVerification?.status === "passed") {
         notifications.show({
           title: "Identity Verified! 🎉",
           message:
             data?.message ||
-            `Face matches National ID portrait (${data.autoVerification.faceMatchConfidence}% match confidence). Moving to artist journey...`,
+            `Face matches National ID portrait (${data.autoVerification.faceMatchConfidence}% match confidence).`,
           color: "teal",
         });
       } else {
@@ -212,13 +217,17 @@ export default function LiveFaceVerification() {
           title: "Live Face Recorded",
           message:
             data?.message ||
-            "Your live face verification has been captured. Next, tell fans about your artist journey.",
+            "Your live face verification has been captured.",
           color: "teal",
         });
       }
 
-      // 4. Advance to Artist Journey step
-      setActiveStep("artist_journey");
+      // 4. If artist is already approved and has a profile, return straight to dashboard
+      if (artist?.status === "approved" && artist?.bio && artist?.profilePicture) {
+        router.push("/dashboard");
+      } else {
+        setActiveStep("artist_journey");
+      }
     } catch (error: any) {
       console.error("Live face submission error:", error);
       const errMsg =

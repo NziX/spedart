@@ -36,7 +36,7 @@ import useAuth from "@/hooks/useAuth";
 export default function NationalIdVerification() {
   const [, setActiveStep] = useRecoilState(activeOnboardingStepState);
   const [verificationData] = useRecoilState(verificationState);
-  const { artist } = useAuth();
+  const { artist, refreshArtist } = useAuth();
 
   const [idNumber, setIdNumber] = useState("");
   const [frontImage, setFrontImage] = useState<string | null>(null);
@@ -332,6 +332,8 @@ export default function NationalIdVerification() {
         frontImage,
         backImage,
       });
+
+      await refreshArtist();
 
       notifications.show({
         title: "ID Documents Saved",

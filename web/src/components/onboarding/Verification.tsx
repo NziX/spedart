@@ -17,9 +17,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import useAuth from "@/hooks/useAuth";
+import { useRouter } from "next/router";
+
 export default function Verification() {
   const [activeStep, setActiveStep] = useRecoilState(activeOnboardingStepState);
   const [vData, setVData] = useRecoilState(verificationState);
+  const { artist, refreshArtist } = useAuth();
+  const router = useRouter();
 
   const [emailCode, setEmailCode] = useState("");
   const [customEmail, setCustomEmail] = useState("");
@@ -109,8 +114,22 @@ export default function Verification() {
         isEmailVerified: true,
         email: activeEmail.trim(),
       });
+      await refreshArtist();
       setTimeout(() => {
-        setActiveStep("national_id");
+        if (
+          artist?.status === "approved" &&
+          artist?.nationalId?.idNumber &&
+          artist?.nationalId?.frontImage &&
+          artist?.nationalId?.backImage
+        ) {
+          if (artist?.nationalId?.liveFacePhoto) {
+            router.push("/dashboard");
+          } else {
+            setActiveStep("live_face_verification");
+          }
+        } else {
+          setActiveStep("national_id");
+        }
       }, 1000);
     } catch (error: any) {
       notifications.show({
