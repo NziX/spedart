@@ -796,7 +796,18 @@ export default class ArtistsController {
 
       const safeArtist = artist.toObject ? artist.toObject() : { ...artist };
       delete (safeArtist as any).password;
-      delete (safeArtist as any).nationalId;
+      if (safeArtist.nationalId) {
+        safeArtist.nationalId = {
+          idNumber: safeArtist.nationalId.idNumber,
+          frontImage: safeArtist.nationalId.frontImage ? 'uploaded' : undefined,
+          backImage: safeArtist.nationalId.backImage ? 'uploaded' : undefined,
+          liveFacePhoto: safeArtist.nationalId.liveFacePhoto ? 'uploaded' : undefined,
+          isVerified: safeArtist.nationalId.isVerified,
+          submittedAt: safeArtist.nationalId.submittedAt,
+          faceVerifiedAt: safeArtist.nationalId.faceVerifiedAt,
+          autoVerification: safeArtist.nationalId.autoVerification,
+        };
+      }
       delete (safeArtist as any).verificationCode;
       delete (safeArtist as any).emailVerification;
       delete (safeArtist as any).phoneVerification;

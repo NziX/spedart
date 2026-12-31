@@ -1,5 +1,6 @@
 import useAuth from "@/hooks/useAuth";
 import DashboardNavbar from "../dashboard/DashboardNavbar";
+import VerificationBanner from "../dashboard/VerificationBanner";
 // import { ArtistArtsProvider } from "@/hooks/useArtistArts";
 import { ArtistPaymentsProvider } from "@/hooks/useArtistPayments";
 import ShareSongModal from "../modals/ShareSongModal";
@@ -19,6 +20,7 @@ export default function DashboardLayout({
           {/* <ArtistArtsProvider> */}
           <div className="flex min-h-screen w-full flex-col">
             <DashboardNavbar />
+            <VerificationBanner />
             <ShareSongModal />
             <ShareProfileModal />
             <AritstBalanceModal />
